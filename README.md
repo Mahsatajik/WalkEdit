@@ -43,6 +43,21 @@ Reconstruction, editing, and rendering run independently through a documented mo
 
 [Watch an actual 1.5x chat render](docs/assets/chat-demo.mp4)
 
+### Reconstruct a clip in the browser
+
+Follow [model setup](#fit-your-own-video) to place the MediaPipe pose landmarker and licensed SMPL-X body model in `data/`. Override the detector path with `WALKEDIT_LANDMARKER` if needed.
+
+```bash
+python -m pip install -r requirements-app.txt
+python walkedit_app.py
+```
+
+Open http://127.0.0.1:7863, choose a local MP4 and select **Reconstruct in 3D**. Use a fixed camera with one full body in view. Clips must be 0.2–10 seconds and at most 50 MiB. The worker samples at 30 FPS, fits the body and renders a 1× comparison. Send a command to change the timing. Reload the page to resume monitoring the same session.
+
+The server removes the uploaded and normalized videos after fitting. Motion files, fit metrics, logs, chat history and rendered previews remain in `outputs/chat/<session>/`. An interrupted server can leave temporary files behind. Run locally with trusted clips only.
+
+### Start with an existing motion
+
 After [fitting a video](#fit-your-own-video) and obtaining the SMPL-X body model:
 
 ```bash
@@ -50,7 +65,7 @@ python -m pip install -r requirements-app.txt
 python walkedit_app.py --motion outputs/original.pt --body-model data/SMPLX_NEUTRAL.npz
 ```
 
-Open **http://127.0.0.1:7863**. The local demo defaults to `outputs/walk-original.pt` if `--motion` is omitted. The source motion and body model are not bundled; they must already exist. The chat edits an existing reconstruction rather than uploading or fitting a new video.
+Open **http://127.0.0.1:7863**. The local demo defaults to `outputs/walk-original.pt` if `--motion` is omitted. The default motion is optional for video uploads. Model files are not bundled.
 
 | Say | Result |
 | --- | --- |

@@ -17,9 +17,11 @@ Requests with conflicting speeds, invalid boundaries, unsupported actions, unpar
 
 `POST /api/sessions` creates an isolated conversation. `POST /api/sessions/{id}/messages` interprets a command and queues a render. Poll `GET /api/sessions/{id}` for completion. The response includes the active successful plan, frame counts, encoded duration, original source span, and generated artifact URLs through the render route.
 
-Only one render runs at a time. The browser disables duplicate submissions, and the API also rejects them while busy. A command creates a unique revision directory. A successful render advances history; a failed render does not change the active plan or preview. Undo restores a prior successful revision, rendering the original timing if necessary. New edits after undo start from that restored plan. Previous files remain on disk.
+For a new source, send the raw MP4 body to `POST /api/videos` with `Content-Type: video/mp4`. HTTP 202 returns the session ID. Poll the session endpoint through `reconstructing` and `rendering` to `ready` or `failed`. A failed fit requires a new upload. A successful fit with a failed preview can be rendered again with Reset. Check `upload_error` on the health endpoint independently of the default source's readiness.
 
-Sources are trusted local `.pt` files loaded with `weights_only=True`. The body model path is configured at server startup. Sessions are bound to a digest of both assets, preventing follow-up commands from silently switching reconstructions when startup paths change. Browser commands cannot choose arbitrary file paths. API artifact names are allowlisted. Video range requests support scrubbing. This local server has no authentication or upload interface and must not be exposed as a public service.
+Only one fit or render runs at a time. The browser disables duplicate submissions, and the API also rejects them while busy. A command creates a unique revision directory. A successful render advances history; a failed render does not change the active plan or preview. Undo restores a prior successful revision, rendering the original timing if necessary. New edits after undo start from that restored plan. Previous files remain on disk.
+
+Sources are trusted local `.pt` files loaded with `weights_only=True`. The body model path is configured at server startup. Sessions are bound to a digest of both assets, preventing follow-up commands from silently switching reconstructions when startup paths change. Browser commands cannot choose arbitrary file paths. API artifact names are allowlisted. Video range requests support scrubbing. This local server has no authentication and must not be exposed as a public service.
 
 ## Verify changes
 

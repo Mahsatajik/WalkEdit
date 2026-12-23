@@ -10,6 +10,8 @@ flowchart TD
     W --> C[commands.parse_command]
     C --> E[edits.EditPlan]
     W --> S[storage.SessionStore]
+    W --> F[reconstruction.reconstruct]
+    F --> B[fit_smplx.py worker]
     W --> R[rendering.subprocess_render]
     R --> P[chat_render.py worker]
     P --> M[motion.edit_motion]
@@ -56,8 +58,7 @@ before mesh generation. Keep the uncorrected output for comparison.
   version history and undo. A new process marks interrupted jobs failed when
   their session is read. Use one process and one render worker per output root.
   Keep inputs immutable for the lifetime of the app.
-- Video fitting remains a separate command. The local app accepts trusted
-  reconstructions only. Model weights and source videos stay outside Git.
+- The local app invokes the fitting command in a separate process after bounded MP4 decoding. Each upload binds a new session to its own original.pt and the configured body model. Model weights and source videos stay outside Git.
 
 ## Verify
 

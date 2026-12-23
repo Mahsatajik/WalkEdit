@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const video = $('comparison');
+let uploadReady = false, defaultReady = false;
 let session = null, polling = null, displayedRevision = null, messageCount = 0, pending = false;
 async function api(path, options) {
   const response = await fetch(path, options);
@@ -11,10 +12,14 @@ const post = value => ({method:'POST',headers:{'Content-Type':'application/json'
 function showError(error) { $('error').textContent = error.message; $('error').hidden = false; }
 function controls(busy) {
   pending = busy;
-  $('send').disabled = busy || !session;
-  $('new-session').disabled = busy;
+  const unavailable = busy || !session?.source;
+  $('clip').disabled = busy || !uploadReady;
+  $('reconstruct').disabled = $('clip').disabled || !$('clip').files.length;
+  $('send').disabled = unavailable;
+  $('command').disabled = unavailable;
+  $('new-session').disabled = busy || !defaultReady;
   $('undo').disabled = busy || !session?.can_undo;
-  document.querySelectorAll('[data-command]').forEach(button => button.disabled = busy || !session);
+  document.querySelectorAll('[data-command]').forEach(button => button.disabled = unavailable);
   $('chat-form').setAttribute('aria-busy', String(busy));
 }
 function messages(rows) {
@@ -27,12 +32,24 @@ function messages(rows) {
   }
   if (rows.length !== messageCount) { messageCount = rows.length; $('messages').scrollTop = $('messages').scrollHeight; }
 }
+const processing = data => ['reconstructing','rendering'].includes(data.state);
 function display(data) {
   session = data;
   localStorage.setItem('walkedit-session', data.id);
   messages(data.messages);
   $('status-text').textContent = data.message;
   $('render-status').className = 'render-status' + (data.state === 'rendering' ? ' busy' : data.state === 'failed' ? ' failed' : '');
+  if (data.uploaded) {
+    $('upload-note').textContent = data.state === 'ready' ? 'Motion ready. Send a command below or choose another clip.' : data.message;
+    $('upload-note').classList.toggle('failed',data.state === 'failed');
+  }
+  if (!data.source) {
+    $('status-text').textContent = data.message;
+    $('empty-stage').querySelector('p').textContent = data.state === 'failed' ? 'Choose another clip to retry.' : data.message;
+    $('source-duration').textContent = '—';
+    controls(data.state === 'reconstructing');
+    return;
+  }
   $('source-duration').textContent = `${data.source.seconds.toFixed(2)} s`;
   $('speed').replaceChildren(document.createTextNode(String(Number(data.plan.speed.toFixed(3)))), Object.assign(document.createElement('span'), {textContent:'×'}));
   $('scope').textContent = data.plan.start === null ? 'Whole motion' : `Source ${data.plan.start}–${data.plan.end} s`;
@@ -57,13 +74,13 @@ function display(data) {
 }
 async function poll() {
   clearTimeout(polling);
-  try { const data = await api(`/api/sessions/${session.id}`); display(data); if (data.state === 'rendering') polling = setTimeout(poll,1000); }
+  try { const data = await api(`/api/sessions/${session.id}`); display(data); if (processing(data)) polling = setTimeout(poll,1000); }
   catch(error) { controls(false); showError(error); $('status-text').textContent = 'Connection interrupted. Reload to check the render.'; }
 }
 async function send(text) {
   if (!text.trim() || pending || !session) return;
   $('error').hidden = true; controls(true); $('status-text').textContent = 'Interpreting your command…';
-  try { const data = await api(`/api/sessions/${session.id}/messages`,post({text})); display(data); $('command').value = ''; if (data.state === 'rendering') polling = setTimeout(poll,700); }
+  try { const data = await api(`/api/sessions/${session.id}/messages`,post({text})); display(data); $('command').value = ''; if (processing(data)) polling = setTimeout(poll,700); }
   catch(error) { controls(false); showError(error); }
 }
 $('chat-form').addEventListener('submit',event => {event.preventDefault();send($('command').value);});
@@ -72,6 +89,13 @@ document.querySelectorAll('[data-command]').forEach(button => button.addEventLis
 $('undo').addEventListener('click',() => send('Undo'));
 async function newSession() {
   const data = await api('/api/sessions',{method:'POST'});
+  openSession(data);
+}
+function openSession(data) {
+  $('error').hidden = true;
+  $('empty-stage').querySelector('p').textContent = 'Your next edit starts with a sentence.';
+  $('upload-note').textContent = uploadReady ? 'Video is processed locally. The source clip is removed after fitting.' : setupNote;
+  $('upload-note').classList.remove('failed');
   clearTimeout(polling); messageCount = 0; $('messages').replaceChildren(); displayedRevision = null;
   video.pause(); video.removeAttribute('src');video.load();video.classList.remove('ready');$('empty-stage').hidden=false;
   $('edited-duration').textContent='—';$('preview-kind').textContent='Ready for your first edit';$('render-details').textContent='A command creates a new motion file and MP4.';
@@ -79,16 +103,59 @@ async function newSession() {
   $('time-line').setAttribute('d','M12 88 708 12');$('identity-line').setAttribute('d','M12 88 708 12');display(data);
 }
 $('new-session').addEventListener('click',()=>newSession().catch(showError));
+let setupNote = '';
+$('clip').addEventListener('change', () => {
+  const file = $('clip').files[0];
+  $('clip-name').textContent = file?.name || 'Choose video';
+  $('upload-note').classList.remove('failed');
+  $('upload-note').textContent = file ? 'Ready to reconstruct. This starts a separate session.' : setupNote;
+  controls(false);
+});
+$('upload-form').addEventListener('submit',async event => {
+  event.preventDefault();
+  const file = $('clip').files[0];
+  if (!file || pending || !uploadReady) return;
+  controls(true);
+  $('error').hidden = true;
+  $('upload-note').textContent = 'Uploading clip…';
+  try {
+    if (file.size > 50*1024*1024) throw new Error('Choose a video up to 50 MiB.');
+    const data = await api('/api/videos',{method:'POST',headers:{'Content-Type':'video/mp4'},body:file});
+    $('clip').value = '';
+    $('clip-name').textContent = 'Choose video';
+    openSession(data);
+    polling = setTimeout(poll,500);
+  } catch(error) {
+    $('upload-note').classList.add('failed');
+    $('upload-note').textContent = error.message;
+    controls(false);
+  }
+});
 async function initialize() {
   controls(true);
   try {
     const health = await api('/api/health');
-    if (!health.ready) throw new Error(health.error);
+    defaultReady = health.ready;
+    uploadReady = !health.upload_error;
+    setupNote = health.upload_error || 'Processed locally. The video is removed after fitting.';
+    $('upload-note').textContent = setupNote;
     const saved = localStorage.getItem('walkedit-session');
-    if (saved && /^[a-f0-9]{32}$/.test(saved)) { try { display(await api(`/api/sessions/${saved}`)); } catch { await newSession(); } }
-    else await newSession();
-    if (session.state==='rendering') poll();
-    if (!session.result && health.reference_available) { video.src='/reference.mp4';video.classList.add('ready');$('empty-stage').hidden=true;$('preview-kind').textContent='Reference example / 1.5× — send a command to edit'; }
-  } catch(error) { showError(error);$('status-text').textContent='Motion setup required';controls(false); }
+    if (saved && /^[a-f0-9]{32}$/.test(saved)) {
+      try { display(await api('/api/sessions/'+saved)); }
+      catch (error) { if (!defaultReady) showError(error); }
+    }
+    if (!session && defaultReady) await newSession();
+    if (!session) {
+      $('status-text').textContent = uploadReady ? 'Choose a video to begin.' : 'Motion setup required';
+      $('empty-stage').querySelector('p').textContent = uploadReady ? 'Choose a video to reconstruct your motion.' : setupNote;
+      controls(false);
+      return;
+    }
+    if (processing(session)) poll();
+    if (!session.uploaded && !session.result && health.reference_available) {
+      video.src='/reference.mp4'; video.classList.add('ready'); $('empty-stage').hidden=true;
+      $('preview-kind').textContent='Reference example / 1.5× — send a command to edit';
+    }
+  } catch(error) { showError(error);controls(false); }
 }
 initialize();

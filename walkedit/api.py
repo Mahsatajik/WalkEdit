@@ -1,17 +1,18 @@
 """HTTP routes and assembly for the local workspace."""
 
-import hashlib
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from .commands import parse_command
 from .motion import motion_info
+from .reconstruction import MAX_BYTES, fingerprint, reconstruct
 from .rendering import subprocess_render
 from .storage import MissingResource, SessionStore
 from .workspace import Conflict, Workspace
@@ -32,6 +33,8 @@ def create_app(
     source_info=None,
     *,
     parser=parse_command,
+    landmarker=None,
+    fitter=reconstruct,
 ):
     source = Path(
         motion_path or os.getenv("WALKEDIT_MOTION", ROOT / "outputs/walk-original.pt")
@@ -52,12 +55,16 @@ def create_app(
             setup_error = "Could not read the trusted motion: " + str(error)
     source_key = None
     if setup_error is None:
-        digest = hashlib.sha256()
-        for asset in (source, model):
-            with asset.open("rb") as stream:
-                while block := stream.read(1024 * 1024):
-                    digest.update(block)
-        source_key = digest.hexdigest()
+        source_key = fingerprint(source, model)
+
+    detector = Path(
+        landmarker
+        or os.getenv("WALKEDIT_LANDMARKER", ROOT / "data/pose_landmarker_heavy.task")
+    ).resolve()
+
+    def upload_error():
+        missing = [asset.name for asset in (model, detector) if not asset.is_file()]
+        return "Missing model files: " + ", ".join(missing) if missing else None
 
     store = SessionStore(output)
     workspace = Workspace(store, source, model, source_key, info, render, parser)
@@ -92,6 +99,7 @@ def create_app(
         )
         return {
             "ready": setup_error is None,
+            "upload_error": upload_error(),
             "error": setup_error,
             "source": info,
             "parser": "local English commands" if parser is parse_command else "custom",
@@ -104,6 +112,35 @@ def create_app(
         if not health()["reference_available"]:
             raise HTTPException(404, "Reference preview not available for this source.")
         return FileResponse(ROOT / "docs/assets/smplx-comparison.mp4")
+
+    @app.post("/api/videos", status_code=202)
+    async def upload(request: Request):
+        if request.headers.get("content-type", "").split(";")[0].lower() != "video/mp4":
+            raise HTTPException(415, "Choose an MP4 video.")
+        if upload_error():
+            raise HTTPException(409, upload_error())
+        if workspace.active:
+            raise Conflict("Wait for the current job to finish.")
+        path = output / (uuid4().hex + ".mp4")
+        submitted = False
+        try:
+            size = 0
+            with path.open("xb") as file:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > MAX_BYTES:
+                        raise HTTPException(413, "Choose a video up to 50 MiB.")
+                    file.write(chunk)
+            with path.open("rb") as file:
+                header = file.read(12)
+            if len(header) < 12 or header[4:8] != b"ftyp":
+                raise HTTPException(415, "Invalid MP4 header.")
+            result = workspace.start_upload(path, detector, fitter)
+            submitted = True
+            return result
+        finally:
+            if not submitted:
+                path.unlink(missing_ok=True)
 
     @app.post("/api/sessions", status_code=201)
     def new_session():

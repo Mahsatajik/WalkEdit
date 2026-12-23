@@ -5,6 +5,12 @@
 <header class="topbar"><a class="brand" href="/" aria-label="WalkEdit home"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="m3 8 6 16 7-16 7 16 6-16" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>WalkEdit<span>Motion studio</span></a><div class="top-actions"><span class="local-tag">Local workspace</span><button id="new-session" class="quiet">New session</button></div></header>
 <main>
 <div class="page-heading"><div><p class="eyebrow">VIDEO TO MOTION. WORDS TO RHYTHM.</p><h1>Give your motion a new pace.</h1><p class="intro">Describe the timing. Watch the 3D motion change.</p></div><span class="model-tag">SMPL-X <span aria-hidden="true">/</span> 3D retiming</span></div>
+<form id="upload-form">
+<div class="upload-copy"><h2>Reconstruct a video</h2><p>One person in full view · Fixed camera · MP4 up to 10 s and 50 MiB</p></div>
+<label class="file-picker"><input id="clip" type="file" accept=".mp4,video/mp4" aria-label="Choose an MP4 video"><span id="clip-name">Choose video</span></label>
+<button id="reconstruct" type="submit" disabled>Reconstruct in 3D</button>
+<p id="upload-note" role="status">Checking local models…</p>
+</form>
 <div class="workspace">
 <section class="editor" aria-label="Motion preview">
 <div class="panel-heading"><div class="panel-title"><span class="dot" aria-hidden="true"></span><h2>Motion preview</h2></div><span id="preview-kind" class="caption">Ready for your first edit</span></div>

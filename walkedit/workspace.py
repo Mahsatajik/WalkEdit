@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from .commands import parse_command
 from .edits import CommandError, EditPlan
+from .reconstruction import fingerprint
 
 
 class Conflict(Exception):
@@ -33,20 +34,36 @@ class Workspace:
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.lock = RLock()
         self.active = set()
+        self.verified = set()
 
     def close(self):
         self.pool.shutdown(wait=True)
 
     def read(self, session):
         data = self.store.load(session)
-        if data.get("source_key") != self.source_key:
+        if data.get("uploaded"):
+            source = self.store.session_path(session) / "original.pt"
+            if data.get("source") and session not in self.verified:
+                if (
+                    not source.is_file()
+                    or not self.model.is_file()
+                    or fingerprint(source, self.model) != data["source_key"]
+                ):
+                    raise Conflict(
+                        "The reconstructed motion or body model has changed."
+                    )
+                self.verified.add(session)
+        elif data.get("source_key") != self.source_key:
             raise Conflict(
                 "This session belongs to another motion or body model. Start a new session.",
             )
-        if data["state"] == "rendering" and session not in self.active:
+        if (
+            data["state"] in ("rendering", "reconstructing")
+            and session not in self.active
+        ):
             data.update(
                 state="failed",
-                message="The server restarted during rendering. Send the command again.",
+                message="Processing was interrupted. Retry the edit or upload the clip again.",
             )
             self.store.save(data)
         return data
@@ -58,13 +75,19 @@ class Workspace:
             "result": current.get("result"),
             "revision": current.get("revision"),
             "can_undo": data["cursor"] > 0,
-            "source": self.info,
+            "source": data.get("source", self.info),
+            "uploaded": data.get("uploaded", False),
         }
 
     def perform(self, session, revision, plan, undo_target):
         try:
             destination = self.store.session_path(session) / revision
-            result = self.render(self.source, self.model, destination, plan.to_dict())
+            source = (
+                destination.parent / "original.pt"
+                if self.store.load(session).get("uploaded")
+                else self.source
+            )
+            result = self.render(source, self.model, destination, plan.to_dict())
             with self.lock:
                 data = self.read(session)
                 version = {
@@ -106,7 +129,55 @@ class Workspace:
         )
         self.store.save(data)
 
-    def new_session(self):
+    def start_upload(self, video, detector, fitter):
+        with self.lock:
+            if self.active:
+                raise Conflict("Wait for the current job to finish.")
+            result = self.new_session(uploaded=True)
+            session = result["id"]
+            self.active.add(session)
+            self.pool.submit(self.fit_video, session, video, detector, fitter)
+            return result
+
+    def fit_video(self, session, video, detector, fitter):
+        def progress(message):
+            with self.lock:
+                data = self.store.load(session)
+                data["message"] = message
+                self.store.save(data)
+
+        try:
+            folder = self.store.session_path(session)
+            source = folder / "original.pt"
+            try:
+                info = fitter(video, detector, self.model, source, progress)
+            finally:
+                video.unlink(missing_ok=True)
+            key = fingerprint(source, self.model)
+            revision = uuid4().hex
+            (folder / revision).mkdir()
+            with self.lock:
+                data = self.store.load(session)
+                data.update(
+                    source=info,
+                    source_key=key,
+                    state="rendering",
+                    message="Rendering the reconstructed motion…",
+                )
+                self.store.save(data)
+                self.verified.add(session)
+        except Exception as error:  # noqa: BLE001 - Release the worker after a failed fit.
+            with self.lock:
+                try:
+                    data = self.store.load(session)
+                    data.update(state="failed", message=str(error))
+                    self.store.save(data)
+                finally:
+                    self.active.discard(session)
+            return
+        self.perform(session, revision, EditPlan(), 0)
+
+    def new_session(self, uploaded=False):
         session = uuid4().hex
         data = {
             "id": session,
@@ -117,6 +188,14 @@ class Workspace:
             "versions": [{"plan": EditPlan().to_dict()}],
             "messages": [{"role": "assistant", "text": WELCOME}],
         }
+        if uploaded:
+            data.update(
+                uploaded=True,
+                source=None,
+                source_key=None,
+                state="reconstructing",
+                message="Checking video and preparing frames…",
+            )
         self.store.create(data)
         return self.public(data)
 
@@ -136,16 +215,19 @@ class Workspace:
                 raise Conflict(
                     "A motion is rendering. Wait for it to finish before sending another edit.",
                 )
+            info = data.get("source", self.info)
+            if not info:
+                raise Conflict("Upload a new video to reconstruct the motion.")
             plan = EditPlan(**data["versions"][data["cursor"]]["plan"])
             append(data, "user", text)
             try:
-                command = self.parser(text, plan, self.info["span"])
+                command = self.parser(text, plan, info["span"])
                 if command.action != "undo":
                     if command.action != "edit" or not isinstance(
                         command.plan, EditPlan
                     ):
                         raise CommandError("Expected a timing edit or undo.")
-                    command.plan.validate(self.info["span"])
+                    command.plan.validate(info["span"])
             except CommandError as error:
                 append(data, "assistant", str(error))
                 data.update(state="ready", message="Command needs clarification")
