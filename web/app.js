@@ -13,6 +13,7 @@ const post = value => ({method:'POST',headers:{'Content-Type':'application/json'
 function showError(error) { $('error').textContent = error.message; $('error').hidden = false; }
 function controls(busy) {
   pending = busy;
+  refineControls();
   const noStyle = busy || !(session?.plan?.style || session?.plan?.motionfix);
   $('motionfix-run').disabled = $('motionfix-prompt').disabled = busy;
   $('vary-style').disabled = $('clear-style').disabled = noStyle;
@@ -98,7 +99,16 @@ function display(data) {
   $('style-tools').hidden = !data.source?.sample;
   $('motionfix-tools').hidden = !motionFixReady || !data.source?.sample;
   if (data.source?.sample && data.revision !== displayedRevision) {
-    const {style, strength, seed, motionfix} = data.plan;
+    const {style, strength, seed, motionfix, region, reach, smooth, plant, mix} = data.plan;
+    $('region').value = region || 'full';
+    $('reach').value = reach || 'free';
+    $('mix').value = mix || 100;
+    $('mix-value').textContent = $('mix').value+'%';
+    $('smooth').checked = !!smooth;
+    $('plant').checked = !!plant;
+    $('refine-current').textContent = region ? $('region').selectedOptions[0].text+' · '+mix+'%' : 'Off';
+    const drift = data.result?.foot_drift;
+    $('drift').textContent = !drift ? '' : drift.samples ? 'Stance toe drift · '+drift.before+' → '+drift.after+' cm/s' : 'No sustained steps detected';
     $('style-current').textContent = motionfix ? 'MotionFix · seed '+seed : style ? style+' · '+strength+'% · seed '+seed : 'Original';
     $('walk-style').value = style || 'tired';
     $('style-strength').value = strength || 100;
@@ -157,6 +167,7 @@ function display(data) {
     configureViewer(data.result.viewer ? base+'joints.json' : null, 'Body joints · '+data.result.output_fps+' FPS', data.plan.speed);
     if (data.plan.motionfix) $('edited-track').textContent = 'MotionFix · TMED';
     if (data.plan.style) $('edited-track').textContent = data.plan.style+' · '+data.plan.strength+'%';
+    if (data.plan.region) $('edited-track').textContent = 'Refined · '+$('refine-current').textContent;
     if ((data.result.sample || keep3D) && data.result.viewer) openViewer();
     displayedRevision = data.revision;
   }
@@ -171,6 +182,27 @@ function updateHint() {
   const hint = session?.source?.sample ? 'Try “Walk tired” or “Style confident at 70%”.' : 'Timing edits only for SMPL-X motion.';
   document.querySelector('.chat-note').textContent = hint + ' Quick buttons run locally.';
 }
+function refineControls() {
+  const legs = $('region').value === 'legs';
+  const canPlant = legs || $('region').value === 'full';
+  for (const control of $('refine-form').elements) control.disabled = pending;
+  $('clear-refinement').disabled = pending || !session?.plan?.region;
+  $('plant').disabled = pending || !canPlant;
+  $('reach').disabled = pending || legs;
+  if (!canPlant) $('plant').checked = false;
+  if (legs) $('reach').value = 'free';
+  $('refine-note').textContent = $('plant').checked
+    ? 'Keep the original pelvis path and reduce toe drift during the original steps. Correction is included in the export.'
+    : 'Applies to the full clip. Unselected joints keep their original motion.';
+}
+$('region').onchange = $('plant').onchange = refineControls;
+$('mix').oninput = () => { $('mix-value').textContent = $('mix').value+'%'; };
+$('refine-form').onsubmit = event => {
+  event.preventDefault();
+  send('Refine '+$('region').value+' '+$('mix').value+'% '+$('reach').value+
+    ($('smooth').checked ? ' smooth' : '')+($('plant').checked ? ' plant' : ''));
+};
+$('clear-refinement').onclick = () => send('Clear refinement');
 $('style-strength').oninput = () => { $('style-value').textContent = $('style-strength').value+'%'; };
 $('motionfix-tools').onsubmit = event => {
   event.preventDefault();

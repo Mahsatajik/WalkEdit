@@ -66,3 +66,11 @@
 #motionfix-tools label{font-weight:600;color:var(--text)}
 #motionfix-prompt{flex:1 1 200px;min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;font:inherit;padding:9px}
 #motionfix-tools p{font-size:12px;margin:9px 0 0}
+#refine-form{border-top:1px solid var(--border);margin-top:14px;padding-top:14px}
+#refine-form label{display:flex;align-items:center;gap:6px}
+#refine-form input{accent-color:var(--accent)}
+#refine-current,#drift{color:var(--accent)}
+#refine-note{font-size:12px;margin:10px 0 4px}
+#mix{flex:1;min-width:80px}
+#mix-value{color:var(--text);min-width:36px}
+#apply-refinement{background:var(--accent);color:var(--bg);font-weight:650}

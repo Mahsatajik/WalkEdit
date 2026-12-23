@@ -20,8 +20,32 @@ class EditPlan:
     seed: int = 0
     motionfix: str | None = None
 
+    region: str | None = None
+    mix: int = 100
+    reach: str = "free"
+    smooth: bool = False
+    plant: bool = False
+
     def validate(self, duration):
+        from .refinement import REGIONS
         from .timing import validate_interval
+
+        if self.region is not None and self.region not in REGIONS:
+            raise CommandError("Choose a supported body region.")
+        if type(self.mix) is not int or not 1 <= self.mix <= 100:
+            raise CommandError("Use an edit mix from 1 to 100 percent.")
+        if type(self.smooth) is not bool or type(self.plant) is not bool:
+            raise CommandError("Invalid refinement options.")
+        if self.region is None and (
+            self.reach != "free" or self.mix != 100 or self.smooth or self.plant
+        ):
+            raise CommandError("Choose a region before refining.")
+        if self.reach not in ("free", "overhead", "forward") or (
+            self.region == "legs" and self.reach != "free"
+        ):
+            raise CommandError("Choose an arm region to control the hands.")
+        if self.plant and self.region not in ("legs", "full"):
+            raise CommandError("Foot stabilization requires full body or legs.")
 
         if self.motionfix is not None and (
             self.style
@@ -49,6 +73,9 @@ class EditPlan:
 
     def to_dict(self):
         data = asdict(self)
+        if self.region is None:
+            for field in ("region", "mix", "reach", "smooth", "plant"):
+                del data[field]
         if self.motionfix is None:
             del data["motionfix"]
         if self.style is None:
@@ -73,6 +100,14 @@ class EditPlan:
             description += (
                 f" · MotionFix full clip (seed {self.seed}): {self.motionfix}"
             )
+        if self.region:
+            description += f" · {self.region} at {self.mix}%"
+            if self.reach != "free":
+                description += f" · hands {self.reach}"
+            if self.smooth:
+                description += " · smoothed"
+            if self.plant:
+                description += " · preserve steps"
         return description
 
 

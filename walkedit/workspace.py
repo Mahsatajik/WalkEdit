@@ -12,6 +12,10 @@ from .sample import render_sample
 
 
 def validate_edit(plan, info):
+    if plan.region is not None and not info.get("sample"):
+        raise CommandError(
+            "Motion refinement requires the ACCAD demo. Start with --demo."
+        )
     if plan.motionfix is not None and (not info.get("sample") or not tmed.available()):
         raise CommandError(
             "MotionFix requires --demo and local weights. Run python scripts/prepare_tmed.py first."

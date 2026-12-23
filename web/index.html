@@ -63,6 +63,27 @@
 </div>
 <p>Local diffusion · Use a short English instruction. Replaces the style and may change footsteps.</p>
 </form>
+<form id="refine-form">
+<div class="style-title"><h3>Refine motion</h3><span id="refine-current" role="status">Off</span></div>
+<div class="style-row">
+<label>Region <select id="region">
+<option value="full">Full body</option><option value="upper">Upper body</option>
+<option value="arms">Both arms</option><option value="left">Left arm</option>
+<option value="right">Right arm</option><option value="legs">Legs</option>
+</select></label>
+<label>Hands <select id="reach"><option value="free">Unconstrained</option><option value="overhead">Overhead</option><option value="forward">Reach forward</option></select></label>
+<label for="mix">Edit mix <output id="mix-value">100%</output></label>
+<input type="range" min="1" max="100" value="100" id="mix">
+</div>
+<div class="style-row">
+<label><input id="smooth" type="checkbox"> Smooth changes</label>
+<label><input id="plant" type="checkbox"> Preserve steps with IK</label>
+<button id="apply-refinement">Apply refinement</button>
+<button type="button" id="clear-refinement">Clear</button>
+</div>
+<p id="refine-note">Applies to the full clip. Unselected joints keep their original motion.</p>
+<output id="drift"></output>
+</form>
 </section>
 <div class="comparison-note"><span class="legend"><i></i>Original <i></i>Edited</span><span>Shared camera · Synchronized playback</span></div>
 <div class="metrics"><div><span>EDIT SPEED</span><strong id="speed">1<span>×</span></strong></div><div><span>EDITED MOTION</span><strong id="edited-duration">—</strong></div><div><span>SOURCE MOTION</span><strong id="source-duration">—</strong></div></div>

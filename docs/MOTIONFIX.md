@@ -28,7 +28,7 @@ Instructions are limited to 240 characters and 75 CLIP tokens. They are saved lo
 
 The adapter estimates local rotations from bone directions, interpolates missing landmarks and encodes each frame as 207 standardized features. These include root velocity, tilt, yaw change, 21 joint rotations and 22 local joint positions. It runs 16 spaced reverse steps starting at step 110 of the trained 300-step cosine schedule. The three guidance branches use scales 2 for motion and 4 for text. Each clean estimate blends 72% guided prediction with 28% source to reduce loss of the original gait. This is a WalkEdit sampling configuration, not a reproduction of the paper's evaluation.
 
-The decoder integrates pelvis motion and heading, then projects predicted joint directions onto the original ACCAD bone lengths. No mesh is generated. Bone twist is ambiguous, feet can slide and the trajectory can change. Source contact correction is disabled on generated tracks because footfalls may differ. Prompt adherence varies. For example, in a CPU trial with seed 0, the wrists stayed below the head for “raise both arms above the head”. Inspect the actual movement before relying on it.
+The decoder integrates pelvis motion and heading, then projects predicted joint directions onto the original ACCAD bone lengths. No mesh is generated. Bone twist is ambiguous, feet can slide and the trajectory can change. Source contact correction is off by default because footfalls may differ. Enable [Preserve steps with IK](REFINEMENT.md) to retain the original stance schedule. Prompt adherence varies. For example, in a CPU trial with seed 0, the wrists stayed below the head for “raise both arms above the head”. Inspect the actual movement before relying on it.
 
 ## Verification
 

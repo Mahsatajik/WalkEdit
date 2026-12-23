@@ -50,6 +50,8 @@ python walkedit_app.py --demo
 
 Open http://127.0.0.1:7863 to edit the ACCAD sample. Try **Walk tired**, **Walk confident** or **Walk energetic**, then select **New variation**. The [gait-conditioned generator](docs/GENERATION.md) samples arm motion and adjusts posture while preserving the original footsteps. To use natural language, follow the [provider setup](docs/LANGUAGE.md#choose-a-provider).
 
+Use [Refine motion](docs/REFINEMENT.md) to isolate a body region, blend a generated edit, direct the hands or reduce stance drift in exported joints. Try **Raise both arms above the head** in local chat.
+
 For full-body text edits, [set up the optional MotionFix TMED checkpoint](docs/MOTIONFIX.md). This runs locally on the bundled walk without SMPL-X. The default demo needs no weights.
 
 ![WalkEdit chat workspace](docs/assets/chat-workspace.jpg)

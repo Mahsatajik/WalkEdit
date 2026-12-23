@@ -68,6 +68,41 @@ def parse_command(message, current, duration):
         text,
     ):
         return Command("edit", EditPlan())
+    if text == "clear refinement":
+        return Command(
+            "edit",
+            replace(
+                current, region=None, mix=100, reach="free", smooth=False, plant=False
+            ),
+        )
+    raise_arms = re.fullmatch(
+        r"raise (?:the )?(both|left|right) arms? (?:overhead|above (?:the )?head)[.!]?",
+        text,
+    )
+    if raise_arms:
+        region = "arms" if raise_arms[1] == "both" else raise_arms[1]
+        return Command(
+            "edit",
+            replace(
+                current, region=region, reach="overhead", mix=100, plant=False
+            ).validate(duration),
+        )
+    refinement = re.fullmatch(
+        r"refine ([a-z]+) (\d{1,3})% (free|overhead|forward)( smooth)?( plant)?", text
+    )
+    if refinement:
+        region, mix, reach, smooth, plant = refinement.groups()
+        return Command(
+            "edit",
+            replace(
+                current,
+                region=region,
+                mix=int(mix),
+                reach=reach,
+                smooth=bool(smooth),
+                plant=bool(plant),
+            ).validate(duration),
+        )
     if text.startswith("motionfix:"):
         prompt = message.partition(":")[2].strip()
         return Command(
