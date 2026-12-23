@@ -48,8 +48,8 @@ before mesh generation. Keep the uncorrected output for comparison.
 - Pass a local `parser(text, current_plan, source_span)` to `create_app`.
   Return `Command("edit", plan)` or `Command("undo")`. Raise CommandError for
   ambiguous requests. The workspace validates the plan before scheduling it.
-  Parsing holds the session lock. Move slow network inference outside the lock
-  and check revision freshness before adding a remote model.
+  The local parser holds the session lock. Optional model suggestions run
+  outside the lock and check session freshness before saving a proposal.
 - Pass a synchronous `renderer(source, model, destination, plan_dict)` for a new
   backend. Write comparison.mp4, edited.pt and edit.json in the revision folder.
   Return JSON-compatible metadata including edited_seconds, edited_frames and

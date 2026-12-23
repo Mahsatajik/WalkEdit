@@ -39,7 +39,16 @@ Reconstruction, editing, and rendering run independently through a documented mo
 
 [Interactive 3D viewer](docs/VIEWER.md) · Compare original and edited skeletons with a shared orbit camera, frame stepping and a synchronized timeline. With no source configured, try the bundled ACCAD demo.
 
-**Type a timing command. Get a new 3D motion and a rendered comparison.** The English chat is a local, deterministic command interface; it does not require an API key or send prompts to an LLM.
+**Type a timing command. Get a new 3D motion and a rendered comparison.** English commands run locally by default. [Optional language models](docs/LANGUAGE.md) can propose timing changes using llama.cpp or OpenAI. Review each suggestion before rendering.
+
+### Try an editable skeleton without a body model
+
+```bash
+python -m pip install -r requirements-demo.txt
+python walkedit_app.py --demo
+```
+
+Open http://127.0.0.1:7863 to edit the ACCAD sample. To use natural language, follow the [provider setup](docs/LANGUAGE.md#choose-a-provider).
 
 ![WalkEdit chat workspace](docs/assets/chat-workspace.jpg)
 

@@ -5,8 +5,9 @@ from threading import RLock
 from uuid import uuid4
 
 from .commands import parse_command
-from .edits import CommandError, EditPlan
+from .edits import Command, CommandError, EditPlan
 from .reconstruction import fingerprint
+from .sample import render_sample
 
 
 class Conflict(Exception):
@@ -82,12 +83,16 @@ class Workspace:
     def perform(self, session, revision, plan, undo_target):
         try:
             destination = self.store.session_path(session) / revision
-            source = (
-                destination.parent / "original.pt"
-                if self.store.load(session).get("uploaded")
-                else self.source
-            )
-            result = self.render(source, self.model, destination, plan.to_dict())
+            data = self.store.load(session)
+            if data.get("source", self.info).get("sample"):
+                result = render_sample(destination, plan.to_dict())
+            else:
+                source = (
+                    destination.parent / "original.pt"
+                    if data.get("uploaded")
+                    else self.source
+                )
+                result = self.render(source, self.model, destination, plan.to_dict())
             with self.lock:
                 data = self.read(session)
                 version = {
@@ -197,6 +202,15 @@ class Workspace:
                 message="Checking video and preparing frames…",
             )
         self.store.create(data)
+        if not uploaded and self.info and self.info.get("sample"):
+            revision = uuid4().hex
+            destination = self.store.session_path(session) / revision
+            destination.mkdir()
+            version = data["versions"][0]
+            version.update(
+                revision=revision, result=render_sample(destination, version["plan"])
+            )
+            self.store.save(data)
         return self.public(data)
 
     def artifact(self, session, revision, filename):
@@ -208,7 +222,46 @@ class Workspace:
         with self.lock:
             return self.public(self.read(session))
 
-    def message(self, session, text):
+    def suggest(self, session, text, interpreter):
+        """Keep inference outside the worker lock and discard stale replies."""
+        with self.lock:
+            snapshot = self.read(session)
+            info = snapshot.get("source", self.info)
+            if self.active or not info:
+                raise Conflict("Wait for a motion to be ready.")
+            version = snapshot["versions"][snapshot["cursor"]]
+        command = interpreter(text, EditPlan(**version["plan"]), info["span"])
+        if command.action == "undo":
+            if not snapshot["cursor"]:
+                raise CommandError("There is no previous edit to restore.")
+            target = EditPlan(**snapshot["versions"][snapshot["cursor"] - 1]["plan"])
+            description = "Undo and restore " + target.describe()
+        else:
+            description = command.plan.validate(info["span"]).describe()
+            target = command.plan
+        with self.lock:
+            data = self.read(session)
+            if self.active or data != snapshot:
+                raise Conflict("The session changed. Request a fresh suggestion.")
+            token = uuid4().hex
+            data["proposal"] = {
+                "id": token,
+                "text": text,
+                "action": command.action,
+                "plan": target.to_dict(),
+            }
+            self.store.save(data)
+            return {"id": token, "description": description, "plan": target.to_dict()}
+
+    def apply_suggestion(self, session, token):
+        with self.lock:
+            proposal = self.read(session).get("proposal")
+            if not proposal or token != proposal["id"]:
+                raise Conflict("Suggestion expired. Request a new one.")
+            command = Command(proposal["action"], EditPlan(**proposal["plan"]))
+            return self.message(session, proposal["text"], approved=command)
+
+    def message(self, session, text, *, approved=None):
         with self.lock:
             data = self.read(session)
             if self.active:
@@ -219,9 +272,10 @@ class Workspace:
             if not info:
                 raise Conflict("Upload a new video to reconstruct the motion.")
             plan = EditPlan(**data["versions"][data["cursor"]]["plan"])
+            data.pop("proposal", None)
             append(data, "user", text)
             try:
-                command = self.parser(text, plan, info["span"])
+                command = approved or self.parser(text, plan, info["span"])
                 if command.action != "undo":
                     if command.action != "edit" or not isinstance(
                         command.plan, EditPlan
@@ -261,7 +315,7 @@ class Workspace:
             (self.store.session_path(session) / revision).mkdir()
             data.update(
                 state="rendering",
-                message="Retiming SMPL-X and rendering a new comparison",
+                message="Retiming motion and rendering a new comparison",
             )
             append(data, "assistant", "Rendering " + plan.describe() + ".")
             self.store.save(data)

@@ -39,18 +39,8 @@ def _speed_value(match, current_speed):
     return 0.5 if match["phrase"] == "half speed" else 2
 
 
-def parse_command(message, current, duration):
-    """Absolute x-speeds use the original motion; percentages modify the current speed."""
-    text = message.strip().lower().replace("\u00d7", "x").replace("\u2013", "-")
-    if not text or len(text) > 500:
-        raise CommandError("Enter an English motion command, up to 500 characters.")
-    if re.fullmatch(r"(?:please )?undo(?: (?:that|last edit))?[.!]?", text):
-        return Command("undo")
-    if re.fullmatch(
-        r"(?:please )?(?:reset(?: (?:the )?(?:motion|speed))?|normal speed|original speed|restore original)(?: please)?[.!]?",
-        text,
-    ):
-        return Command("edit", EditPlan())
+def check_timing_request(text):
+    """Reject known unsupported or compound English commands before inference."""
     if re.search(
         r"\b(jump|run|backward|reverse|turn|rotate|left|right|translate|stop|delete|upload|camera)\b",
         text,
@@ -64,6 +54,21 @@ def parse_command(message, current, duration):
         raise CommandError(
             "Tell me the speed you want to apply, rather than a speed to avoid."
         )
+
+
+def parse_command(message, current, duration):
+    """Absolute x-speeds use the original motion; percentages modify the current speed."""
+    text = message.strip().lower().replace("\u00d7", "x").replace("\u2013", "-")
+    if not text or len(text) > 500:
+        raise CommandError("Enter an English motion command, up to 500 characters.")
+    if re.fullmatch(r"(?:please )?undo(?: (?:that|last edit))?[.!]?", text):
+        return Command("undo")
+    if re.fullmatch(
+        r"(?:please )?(?:reset(?: (?:the )?(?:motion|speed))?|normal speed|original speed|restore original)(?: please)?[.!]?",
+        text,
+    ):
+        return Command("edit", EditPlan())
+    check_timing_request(text)
     updates = {}
     interval = _single_match(INTERVAL, text, "Use one source interval per edit.")
     if interval:

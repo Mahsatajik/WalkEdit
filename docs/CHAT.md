@@ -1,6 +1,6 @@
 # Conversational timing control
 
-The chat controls the existing retimer; it is not a text-to-motion model. English commands are parsed into an `EditPlan(speed, start, end, transition)` or an undo action. No prompt is passed to a shell, Python evaluator, or language model. The renderer is invoked with an argument list and a validated JSON plan.
+The chat controls the existing retimer; it is not a text-to-motion model. English commands are parsed into an `EditPlan(speed, start, end, transition)` or an undo action. The default parser runs offline. [Opt-in model suggestions](LANGUAGE.md) require a separate preview and apply step. Prompts are never evaluated as code. The renderer is invoked with an argument list and a validated JSON plan.
 
 ## Timing semantics
 

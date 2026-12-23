@@ -16,6 +16,9 @@ function controls(busy) {
   $('clip').disabled = busy || !uploadReady;
   $('reconstruct').disabled = $('clip').disabled || !$('clip').files.length;
   $('send').disabled = unavailable;
+  $('use-model').disabled = unavailable;
+  $('apply-plan').disabled = unavailable;
+  $('dismiss-plan').disabled = unavailable;
   $('command').disabled = unavailable;
   $('new-session').disabled = busy || !defaultReady;
   $('undo').disabled = busy || !session?.can_undo;
@@ -108,11 +111,20 @@ function display(data) {
   $('ramp').textContent = data.plan.transition ? `${data.plan.transition} s transition at each edge` : 'No transition ramp';
   if (data.result && data.revision !== displayedRevision) {
     const base = `/api/sessions/${data.id}/renders/${data.revision}/`;
-    video.src = base + 'comparison.mp4'; video.classList.add('ready'); $('empty-stage').hidden = true;
-    $('preview-kind').textContent = 'Rendered 3D edit / 30 FPS';
+    if (!data.result.sample) {
+      video.src = base + 'comparison.mp4';
+      video.classList.add('ready');
+      $('empty-stage').hidden = true;
+    }
+    $('preview-kind').textContent = data.result.sample ? 'ACCAD demo · Skeleton only' : 'Rendered 3D edit / 30 FPS';
     $('edited-duration').textContent = `${data.result.edited_seconds.toFixed(2)} s`;
     $('render-details').textContent = `${data.result.edited_frames} edited frames · final pose held after completion`;
-    for (const [id,file] of [['download-video','comparison.mp4'],['download-motion','edited.pt'],['download-plan','edit.json']]) { $(id).href = base + file + '?download=true'; $(id).removeAttribute('aria-disabled'); }
+    const downloads = [['download-plan','edit.json']];
+    if (!data.result.sample) downloads.push(['download-video','comparison.mp4'],['download-motion','edited.pt']);
+    for (const [id,file] of downloads) {
+      $(id).href = base + file + '?download=true';
+      $(id).removeAttribute('aria-disabled');
+    }
     const times = data.result.source_times;
     const maxOutput = Math.max((times.length - 1) / data.result.output_fps, data.source.span);
     // Retain original frame indices when decimating the plot.
@@ -122,7 +134,7 @@ function display(data) {
     $('identity-line').setAttribute('d',`M12 88 L${12+696*data.source.span/maxOutput} 12`);
     const keep3D = !$('viewer').hidden && displayedRevision !== null;
     configureViewer(data.result.viewer ? base+'joints.json' : null, 'Body joints · '+data.result.output_fps+' FPS', data.plan.speed);
-    if (keep3D && data.result.viewer) openViewer();
+    if ((data.result.sample || keep3D) && data.result.viewer) openViewer();
     displayedRevision = data.revision;
   }
   controls(data.state === 'rendering');
@@ -132,14 +144,65 @@ async function poll() {
   try { const data = await api(`/api/sessions/${session.id}`); display(data); if (processing(data)) polling = setTimeout(poll,1000); }
   catch(error) { controls(false); showError(error); $('status-text').textContent = 'Connection interrupted. Reload to check the render.'; }
 }
-async function send(text) {
-  if (!text.trim() || pending || !session) return;
-  $('error').hidden = true; controls(true); $('status-text').textContent = 'Interpreting your command…';
-  try { const data = await api(`/api/sessions/${session.id}/messages`,post({text})); display(data); $('command').value = ''; if (processing(data)) polling = setTimeout(poll,700); }
-  catch(error) { controls(false); showError(error); }
+let suggestion = null;
+function dismiss() {
+  suggestion = null;
+  $('suggestion').hidden = true;
 }
-$('chat-form').addEventListener('submit',event => {event.preventDefault();send($('command').value);});
-$('command').addEventListener('keydown',event => {if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();send($('command').value);}});
+function configureLanguage(provider) {
+  if (!provider) return;
+  $('language-controls').hidden = false;
+  $('parser-name').textContent = 'Local commands · Optional AI suggestions';
+  $('provider-name').textContent = provider === 'openai' ? 'Suggest with OpenAI' : 'Suggest with local AI';
+  $('provider-note').textContent = provider === 'openai'
+    ? 'When selected, typed requests, current timing and clip length go to OpenAI. Usage may incur charges.'
+    : 'When selected, typed requests go to a local model. Review the timing before applying.';
+}
+$('use-model').onchange = () => {
+  dismiss();
+  const enabled = $('use-model').checked;
+  $('command-hint').textContent = enabled ? 'Enter to preview · Apply to render' : 'Enter to send · Shift + Enter for a new line';
+  $('command').placeholder = enabled ? 'Play the first second at half speed' : 'Set speed to 1.5x';
+  $('send').setAttribute('aria-label', enabled ? 'Preview timing suggestion' : 'Send motion command');
+  document.querySelector('.chat-note').textContent = enabled
+    ? 'AI can suggest timing edits. Quick buttons always run locally.'
+    : 'Local commands support timing changes only.';
+};
+$('command').addEventListener('input',dismiss);
+$('dismiss-plan').onclick = () => { dismiss(); $('command').focus(); };
+$('apply-plan').onclick = () => {
+  if (suggestion) send($('command').value,false,suggestion.id);
+};
+async function send(text, typed=false, token=null) {
+  if (!text.trim() || pending || !session) return;
+  dismiss();
+  $('error').hidden = true;
+  controls(true);
+  $('status-text').textContent = 'Interpreting your command…';
+  const base = '/api/sessions/'+session.id;
+  try {
+    if (typed && $('use-model').checked) {
+      suggestion = await api(base+'/suggestions',post({text}));
+      $('proposed-plan').textContent = suggestion.description;
+      $('suggestion').hidden = false;
+      $('status-text').textContent = session.message;
+      controls(false);
+      return;
+    }
+    const data = token
+      ? await api(base+'/suggestions/'+token+'/apply',{method:'POST'})
+      : await api(base+'/messages',post({text}));
+    display(data);
+    $('command').value = '';
+    if (processing(data)) polling = setTimeout(poll,700);
+  } catch(error) {
+    controls(false);
+    $('status-text').textContent = session.message;
+    showError(error);
+  }
+}
+$('chat-form').addEventListener('submit',event => {event.preventDefault();send($('command').value,true);});
+$('command').addEventListener('keydown',event => {if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();send($('command').value,true);}});
 document.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click',() => send(button.dataset.command)));
 $('undo').addEventListener('click',() => send('Undo'));
 async function newSession() {
@@ -147,6 +210,7 @@ async function newSession() {
   openSession(data);
 }
 function openSession(data) {
+  dismiss();
   $('error').hidden = true;
   $('empty-stage').querySelector('p').textContent = 'Your next edit starts with a sentence.';
   $('upload-note').textContent = uploadReady ? 'Video is processed locally. The source clip is removed after fitting.' : setupNote;
@@ -192,6 +256,7 @@ async function initialize() {
   controls(true);
   try {
     const health = await api('/api/health');
+    configureLanguage(health.llm);
     defaultReady = health.ready;
     uploadReady = !health.upload_error;
     setupNote = health.upload_error || 'Processed locally. The video is removed after fitting.';

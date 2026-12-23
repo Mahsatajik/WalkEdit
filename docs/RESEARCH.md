@@ -21,7 +21,7 @@ Annotate stance intervals on source motions and transfer them through the time m
 - Export the same motion into another renderer or animation tool.
 - Compare alternative command parsers against the local English parser using the same validated edit plans.
 
-Contact correction, ground-truth benchmark evaluation, and learned language control remain future work. Claims about reconstruction accuracy or research novelty require those experiments and comparisons with prior work.
+Contact correction and language interpretation have experimental implementations. Ground-truth benchmark evaluation remains future work. Claims about reconstruction accuracy or research novelty require those experiments and comparisons with prior work.
 
 ## Related work
 

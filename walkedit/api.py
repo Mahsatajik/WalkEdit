@@ -11,9 +11,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from .commands import parse_command
+from .edits import CommandError
+from .llm import LanguageModel
 from .motion import motion_info
 from .reconstruction import MAX_BYTES, fingerprint, reconstruct
 from .rendering import subprocess_render
+from .sample import SAMPLE, sample_info
 from .storage import MissingResource, SessionStore
 from .workspace import Conflict, Workspace
 
@@ -35,7 +38,10 @@ def create_app(
     parser=parse_command,
     landmarker=None,
     fitter=reconstruct,
+    language_model=None,
+    demo=False,
 ):
+    llm = language_model or LanguageModel.configured()
     source = Path(
         motion_path or os.getenv("WALKEDIT_MOTION", ROOT / "outputs/walk-original.pt")
     ).resolve()
@@ -46,7 +52,9 @@ def create_app(
     render = renderer or subprocess_render
     info = source_info
     setup_error = None
-    if not source.is_file() or not model.is_file():
+    if demo:
+        source, info = SAMPLE, sample_info()
+    elif not source.is_file() or not model.is_file():
         setup_error = "Motion or SMPL-X body model missing. Follow the Chat workspace setup in the README."
     elif info is None:
         try:
@@ -55,7 +63,7 @@ def create_app(
             setup_error = "Could not read the trusted motion: " + str(error)
     source_key = None
     if setup_error is None:
-        source_key = fingerprint(source, model)
+        source_key = fingerprint(source) if demo else fingerprint(source, model)
 
     detector = Path(
         landmarker
@@ -99,6 +107,7 @@ def create_app(
         )
         return {
             "ready": setup_error is None,
+            "llm": llm.provider if llm else None,
             "upload_error": upload_error(),
             "error": setup_error,
             "source": info,
@@ -151,6 +160,21 @@ def create_app(
     @app.get("/api/sessions/{session}")
     def status(session: str):
         return workspace.status(session)
+
+    @app.post("/api/sessions/{session}/suggestions")
+    def suggest(session: str, request: Message):
+        if not llm:
+            raise HTTPException(409, "Language model suggestions are disabled.")
+        try:
+            return workspace.suggest(session, request.text, llm)
+        except CommandError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @app.post("/api/sessions/{session}/suggestions/{token}/apply")
+    def apply(session: str, token: str):
+        if not llm:
+            raise HTTPException(409, "Language model suggestions are disabled.")
+        return workspace.apply_suggestion(session, token)
 
     @app.post("/api/sessions/{session}/messages")
     def message(session: str, request: Message):
