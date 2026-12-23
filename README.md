@@ -37,6 +37,8 @@ Reconstruction, editing, and rendering run independently through a documented mo
 
 ## Chat workspace
 
+[Interactive 3D viewer](docs/VIEWER.md) · Compare original and edited skeletons with a shared orbit camera, frame stepping and a synchronized timeline. With no source configured, try the bundled ACCAD demo.
+
 **Type a timing command. Get a new 3D motion and a rendered comparison.** The English chat is a local, deterministic command interface; it does not require an API key or send prompts to an LLM.
 
 ![WalkEdit chat workspace](docs/assets/chat-workspace.jpg)

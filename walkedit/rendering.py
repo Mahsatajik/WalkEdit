@@ -15,10 +15,11 @@ def render_edit(source, body_model, destination, plan):
     import smplx
     import torch
 
-    from render_smplx import load_vertices, render_comparison
+    from render_smplx import load_geometry, render_comparison
 
     from .edits import EditPlan
     from .motion import edit_motion
+    from .viewer import write_tracks
 
     torch.set_num_threads(4)
     destination = Path(destination)
@@ -33,12 +34,22 @@ def render_edit(source, body_model, destination, plan):
         plan.transition,
     )
     model = smplx.SMPLX(str(body_model), num_betas=10, use_pca=False)
-    original, fps = load_vertices(Path(source), model)
-    edited, edited_fps = load_vertices(destination / "edited.pt", model)
+    original, fps, original_joints = load_geometry(Path(source), model)
+    edited, edited_fps, edited_joints = load_geometry(destination / "edited.pt", model)
     if fps != edited_fps:
         # The renderer compares at one output clock, so resample the reference too.
         edit_motion(Path(source), destination / "reference.pt", 1, None, None)
-        original, fps = load_vertices(destination / "reference.pt", model)
+        original, fps, original_joints = load_geometry(
+            destination / "reference.pt", model
+        )
+    write_tracks(
+        destination / "joints.json",
+        original_joints,
+        edited_joints,
+        model.parents[:22].tolist(),
+        fps,
+        head=15,
+    )
     label = f"Retimed / {plan.speed:g}x" + (
         " / interval" if plan.start is not None else ""
     )
@@ -55,6 +66,7 @@ def render_edit(source, body_model, destination, plan):
     source_fps = metadata["source_fps"]
     result = {
         "plan": plan.to_dict(),
+        "viewer": True,
         "source_sha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),
         "source_frames": frames,
         "source_fps": source_fps,

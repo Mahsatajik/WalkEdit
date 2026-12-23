@@ -14,10 +14,15 @@ CANVAS = (1232, 520)
 
 
 def load_vertices(path, model):
+    vertices, fps, _ = load_geometry(path, model)
+    return vertices, fps
+
+
+def load_geometry(path, model):
     motion = torch.load(path, map_location="cpu", weights_only=True)
     world = motion["smpl_params_global"]
     frame_count = len(world["transl"])
-    batches = []
+    batches, joints = [], []
     with torch.inference_mode():
         for start in range(0, frame_count, 32):
             batch = {key: world[key][start:start + 32] for key in ("transl", "global_orient", "body_pose")}
@@ -27,8 +32,10 @@ def load_vertices(path, model):
             for key, width in (("left_hand_pose", 45), ("right_hand_pose", 45), ("jaw_pose", 3),
                                ("leye_pose", 3), ("reye_pose", 3), ("expression", 10)):
                 batch[key] = torch.zeros(n, width)
-            batches.append(model(**batch).vertices.numpy())
-    return np.concatenate(batches), float(motion.get("fps", 30))
+            output = model(**batch)
+            batches.append(output.vertices.numpy())
+            joints.append(output.joints[:, :22].numpy().copy())
+    return np.concatenate(batches), float(motion.get("fps", 30)), np.concatenate(joints)
 
 
 def render_comparison(original, faster, fps, faces, output, speed, edited_label=None):

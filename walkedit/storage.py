@@ -47,6 +47,7 @@ class SessionStore:
             "comparison.mp4",
             "edited.pt",
             "edit.json",
+            "joints.json",
         }:
             raise MissingResource("Artifact not found.")
         file = path / revision / filename

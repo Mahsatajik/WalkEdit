@@ -12,3 +12,26 @@
 #reconstruct:disabled,.file-picker:has(:disabled){cursor:default;opacity:.5}
 @media(max-width:850px){#upload-form{grid-template-columns:minmax(0,1fr) auto;padding:16px;gap:10px}.upload-copy{grid-column:1/-1}}
 @media(max-width:490px){#upload-form{grid-template-columns:minmax(0,1fr)}}
+
+#viewer[hidden],#video-stage[hidden],#view-bar[hidden]{display:none}
+#viewer{margin:0 14px;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#0b1624}
+.view-bar,.timeline,.view-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.view-bar{margin:0 16px 12px;justify-content:space-between}
+.view-bar button,#viewer button,#viewer select{font:inherit;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:7px;padding:6px 10px}
+.view-bar button[aria-pressed=true],#viewer #play-motion{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:650}
+#play-motion{min-width:64px}
+.scene{position:relative;height:clamp(280px,29vw,420px)}
+.scene:after{content:"";position:absolute;inset:0 auto 0 50%;border-left:1px solid var(--border);pointer-events:none}
+#motion-canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#motion-canvas:active{cursor:grabbing}
+.track{position:absolute;top:12px;font-size:12px;font-weight:600;pointer-events:none}
+.original{left:4%;color:var(--blue)}
+.edited{left:54%;color:var(--accent)}
+#reset-view{position:absolute;right:10px;bottom:10px;font-size:11px!important}
+.timeline,.view-options{padding:10px 12px;border-top:1px solid var(--border)}
+#viewer input{accent-color:var(--accent);cursor:pointer}
+#playhead{flex:1;min-width:70px}
+#clock{font-variant-numeric:tabular-nums}
+.view-options span{margin-right:auto}
+.view-options label{display:flex;align-items:center}
+@media(max-width:620px){#viewer{margin:0 6px}.scene{height:250px}#playhead{order:-1;flex-basis:100%}#clock{margin-left:auto}.view-options span{width:100%}.timeline,.view-options{padding:8px;gap:5px}}

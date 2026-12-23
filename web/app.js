@@ -33,6 +33,58 @@ function messages(rows) {
   if (rows.length !== messageCount) { messageCount = rows.length; $('messages').scrollTop = $('messages').scrollHeight; }
 }
 const processing = data => ['reconstructing','rendering'].includes(data.state);
+let viewer, tracksUrl, loadedUrl, requestId = 0;
+function switchView(use3D) {
+  $('viewer').hidden = !use3D;
+  $('video-stage').hidden = use3D;
+  $('skeleton-tab').setAttribute('aria-pressed',String(use3D));
+  $('video-tab').setAttribute('aria-pressed',String(!use3D));
+  if (use3D) { video.pause(); viewer?.resize(); }
+  else viewer?.pause();
+}
+function configureViewer(url, label='', speed=1) {
+  requestId++;
+  viewer?.clear();
+  loadedUrl = null;
+  tracksUrl = url;
+  switchView(false);
+  $('view-bar').hidden = !url;
+  $('video-tab').hidden = !video.hasAttribute('src');
+  $('view-label').textContent = label;
+  $('edited-track').textContent = 'Edited · '+speed+'×';
+}
+async function openViewer() {
+  const id = ++requestId;
+  if (!tracksUrl) return;
+  if (loadedUrl === tracksUrl) { switchView(true); return; }
+  const label = $('view-label').textContent;
+  $('skeleton-tab').disabled = true;
+  try {
+    const [module,tracks] = await Promise.all([import('/static/viewer.js'),api(tracksUrl)]);
+    if (id !== requestId) return;
+    viewer ??= module.createViewer();
+    switchView(true);
+    viewer.load(tracks);
+    loadedUrl = tracksUrl;
+    $('view-label').textContent = label;
+  } catch {
+    if (id !== requestId) return;
+    switchView(false);
+    $('view-label').textContent = '3D unavailable. Check WebGL 2 and the joint file.';
+  } finally { $('skeleton-tab').disabled = false; }
+}
+$('skeleton-tab').onclick = openViewer;
+$('video-tab').onclick = () => { requestId++; switchView(false); };
+function demo() {
+  configureViewer('/static/walk-demo.json','Demo · ACCAD Quick Walk · 1.5×',1.5);
+  $('preview-kind').textContent = 'Sample motion';
+  $('speed').firstChild.textContent = '1.5';
+  $('source-duration').textContent = '4.00 s';
+  $('edited-duration').textContent = '2.67 s';
+  $('time-line').setAttribute('d','M12 88 L474 12');
+  $('render-details').textContent = 'Demo only · Upload a clip to edit and export.';
+  openViewer();
+}
 function display(data) {
   session = data;
   localStorage.setItem('walkedit-session', data.id);
@@ -68,6 +120,9 @@ function display(data) {
     const path = times.map((t,i) => (i%step===0 || i===times.length-1) ? `${i===0?'M':'L'}${(12+696*(i/data.result.output_fps)/maxOutput).toFixed(2)} ${(88-76*t/data.source.span).toFixed(2)}` : '').join(' ');
     $('time-line').setAttribute('d',path);
     $('identity-line').setAttribute('d',`M12 88 L${12+696*data.source.span/maxOutput} 12`);
+    const keep3D = !$('viewer').hidden && displayedRevision !== null;
+    configureViewer(data.result.viewer ? base+'joints.json' : null, 'Body joints · '+data.result.output_fps+' FPS', data.plan.speed);
+    if (keep3D && data.result.viewer) openViewer();
     displayedRevision = data.revision;
   }
   controls(data.state === 'rendering');
@@ -96,6 +151,8 @@ function openSession(data) {
   $('empty-stage').querySelector('p').textContent = 'Your next edit starts with a sentence.';
   $('upload-note').textContent = uploadReady ? 'Video is processed locally. The source clip is removed after fitting.' : setupNote;
   $('upload-note').classList.remove('failed');
+  configureViewer(null);
+  $('speed').firstChild.textContent = '1';
   clearTimeout(polling); messageCount = 0; $('messages').replaceChildren(); displayedRevision = null;
   video.pause(); video.removeAttribute('src');video.load();video.classList.remove('ready');$('empty-stage').hidden=false;
   $('edited-duration').textContent='—';$('preview-kind').textContent='Ready for your first edit';$('render-details').textContent='A command creates a new motion file and MP4.';
@@ -149,6 +206,7 @@ async function initialize() {
       $('status-text').textContent = uploadReady ? 'Choose a video to begin.' : 'Motion setup required';
       $('empty-stage').querySelector('p').textContent = uploadReady ? 'Choose a video to reconstruct your motion.' : setupNote;
       controls(false);
+      demo();
       return;
     }
     if (processing(session)) poll();
