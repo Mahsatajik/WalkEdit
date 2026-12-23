@@ -19,9 +19,9 @@ Annotate stance intervals on source motions and transfer them through the time m
 - Add a new source-time map while reusing rotation and translation resampling.
 - Insert contact-aware inverse kinematics after editing and before mesh generation.
 - Export the same motion into another renderer or animation tool.
-- Translate a text request into validated speed, interval, and transition arguments.
+- Compare alternative command parsers against the local English parser using the same validated edit plans.
 
-Contact correction, ground-truth benchmark evaluation, and language control remain future work. Claims about reconstruction accuracy or research novelty require those experiments and comparisons with prior work.
+Contact correction, ground-truth benchmark evaluation, and learned language control remain future work. Claims about reconstruction accuracy or research novelty require those experiments and comparisons with prior work.
 
 ## Related work
 

@@ -8,7 +8,7 @@ from bvh import Bvh
 from PIL import Image, ImageDraw, ImageFont
 from scipy.spatial.transform import Rotation, Slerp
 
-from retime import source_times
+from walkedit.timing import source_times
 
 
 FPS = 30

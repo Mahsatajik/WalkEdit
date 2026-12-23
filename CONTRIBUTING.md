@@ -2,7 +2,7 @@
 
 Use English for code, comments, documentation, issues, and commit messages.
 
-Install requirements.txt for the skeleton workflow or requirements-fit.txt for video fitting. Run the timing checks before submitting changes.
+Install requirements-test.txt for the test suite, requirements.txt for the skeleton workflow or requirements-fit.txt for video fitting. Run the timing checks before submitting changes.
 
 ```bash
 python -m unittest discover -s tests -v

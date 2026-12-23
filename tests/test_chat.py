@@ -12,9 +12,12 @@ from chat_commands import CommandError, EditPlan, parse_command
 try:
     from fastapi.testclient import TestClient
 
-    from walkedit_app import create_app
-except ImportError:
+except ModuleNotFoundError as error:
+    if error.name != "fastapi":
+        raise
     TestClient = None
+else:
+    from walkedit_app import create_app
 
 
 class CommandTests(unittest.TestCase):
@@ -64,6 +67,23 @@ class CommandTests(unittest.TestCase):
             "Set speed to 2x and change color",
             "Set speed to 2x between 0 and 1",
             "Set speed to 2x from .5 to 1.5 seconds with a transition of .6 seconds",
+        ]:
+            with self.subTest(text=text), self.assertRaises(CommandError):
+                parse_command(text, EditPlan(), 2)
+
+    def test_relative_speed_and_smoothing_use_new_interval(self):
+        plan = parse_command(
+            "Make it 25% slower from .2s to .6s smoothly", EditPlan(speed=2), 2
+        ).plan
+        self.assertEqual((plan.speed, plan.start, plan.end), (1.5, 0.2, 0.6))
+        self.assertAlmostEqual(plan.transition, 0.1)
+
+    def test_repeated_values_and_unparsed_numbers_require_clarification(self):
+        for text in [
+            "Walk at 2x with transition 0.1s and ramp 0.2s",
+            "Set speed to 2x and 20% faster",
+            "Walk from 0 to 1x",
+            "Set speed to 2x from .2 to .6 seconds and 3",
         ]:
             with self.subTest(text=text), self.assertRaises(CommandError):
                 parse_command(text, EditPlan(), 2)

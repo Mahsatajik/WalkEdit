@@ -13,7 +13,7 @@ A computer vision baseline for monocular SMPL-X fitting, temporal motion editing
 ![CPU](https://img.shields.io/badge/Inference-CPU_baseline-c5d2e7?style=flat-square)
 ![Status](https://img.shields.io/badge/Status-Research_prototype-f5cc88?style=flat-square)
 
-[Chat workspace](#chat-workspace) · [Quick start](#quick-start) · [Video fitting](#fit-your-own-video) · [Method](docs/METHOD.md)
+[Chat workspace](#chat-workspace) · [Quick start](#quick-start) · [Video fitting](#fit-your-own-video) · [Method](docs/METHOD.md) · [Architecture](docs/ARCHITECTURE.md)
 
 </div>
 
