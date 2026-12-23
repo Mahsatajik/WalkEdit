@@ -44,3 +44,32 @@ With the base Python dependencies and the ACCAD quick-walk ZIP from
 The example uses a four-second excerpt beginning at two seconds, centered
 on the initial horizontal root position and resampled at 1× and 1.5×.
 See [third-party credits](../THIRD_PARTY.md).
+
+## Foot stabilization experiment
+
+Select **Compare foot stabilization** to display the edited clip twice at
+identical timestamps. Amber spheres mark estimated toe contacts. Select **Leg IK** to solve each leg independently or **Root shift** to translate
+all joints together. Both panels follow
+the uncorrected pelvis when Follow is on. The MP4 and .pt exports stay
+unchanged.
+
+The baseline uses each toe's fifth percentile height plus 5.5 cm, a maximum
+3D speed of 0.35 m/s and at least three consecutive frames (about 100 ms at
+30 Hz). Contacts are transferred through the source-time map. A sparse
+least-squares solve trades off horizontal toe slip, displacement and changes
+in velocity. Offsets are limited to 5 cm per frame relative to the input.
+
+The reported metric is mean horizontal toe speed over consecutive contact
+samples on the same foot, excluding skipped swings. Both versions use the
+same mask. This metric is optimized directly, so improvements do not establish
+contact accuracy, naturalness or physical plausibility. Both methods assume level ground.
+
+Leg IK computes separate horizontal toe offsets with a displacement penalty
+of 0.004 per leg, compared with 0.012 for the shared root. The acceleration
+penalty is 0.8 for both. The ankle follows the requested offset subject to
+the reach of the thigh and shin. The knee lies on the intersection of two
+spheres and uses the input bend plane when available. Straight legs use the
+previous bend direction or a perpendicular fallback. The hip stays fixed and
+the ankle-to-toe vector is preserved. The metric uses the achieved positions
+after clamping. This preview does not enforce joint angle limits or balance.
+Differences between modes also reflect their different regularization.

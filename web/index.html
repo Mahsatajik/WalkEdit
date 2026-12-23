@@ -20,8 +20,16 @@
 <div id="viewer" hidden>
 <div class="scene">
 <canvas id="motion-canvas" aria-label="Original and edited 3D skeletons. Drag to rotate and scroll to zoom."></canvas>
-<span class="track original">Original</span><span class="track edited" id="edited-track">Edited</span>
+<span class="track original" id="original-track">Original</span><span class="track edited" id="edited-track">Edited</span>
 <button id="reset-view">Reset view</button>
+</div>
+<div id="contact-tools" hidden>
+<label><input type="checkbox" id="compare-contact"> Compare foot stabilization</label>
+<select id="contact-method" aria-label="Foot stabilization method">
+<option value="ik">Leg IK</option><option value="root">Root shift</option>
+</select>
+<span id="contact-metric"></span>
+<small>Amber marks estimated toe contact · Preview only</small>
 </div>
 <div class="timeline">
 <button id="prev-frame" aria-label="Previous frame">−1</button>

@@ -4,8 +4,12 @@ import json
 
 import numpy as np
 
+from .contacts import stabilize
 
-def write_tracks(path, original, edited, parents, fps, *, head):
+
+def write_tracks(
+    path, original, edited, parents, fps, *, head, toes=None, source_times=None
+):
     parents = [int(p) for p in parents]
     if (
         not parents
@@ -33,4 +37,13 @@ def write_tracks(path, original, edited, parents, fps, *, head):
         "original": encode(original),
         "edited": encode(edited),
     }
+    if toes is not None:
+        tracks["contact"] = stabilize(
+            tracks["original"],
+            tracks["edited"],
+            fps,
+            toes,
+            source_times,
+            parents=parents,
+        )
     path.write_text(json.dumps(tracks, separators=(",", ":")), encoding="utf-8")

@@ -13,7 +13,8 @@ def main():
     clip, clock = load_clip(Path("data/accad-quickwalk.zip"))
     times = np.arange(120) / FPS
     original, parents = joint_positions(clip, clock, 2 + times)
-    edited, _ = joint_positions(clip, clock, 2 + source_times(120, FPS, FPS, 1.5))
+    mapping = source_times(120, FPS, FPS, 1.5)
+    edited, _ = joint_positions(clip, clock, 2 + mapping)
     origin = original[0, 0].copy()
     origin[1] = 0
     write_tracks(
@@ -22,6 +23,8 @@ def main():
         (edited - origin) / 100,
         parents,
         FPS,
+        toes=[clip.get_joints_names().index(name) for name in ("ltoes", "rtoes")],
+        source_times=mapping,
         head=clip.get_joints_names().index("head"),
     )
 

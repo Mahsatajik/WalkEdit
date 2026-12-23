@@ -28,6 +28,7 @@ function skeleton(frames, parents, color, floor, height, head) {
   const material = new T.MeshStandardMaterial({color, roughness: 0.45});
   const sphere = new T.SphereGeometry(height * 0.022, 16, 12);
   const shaft = new T.CylinderGeometry(height * 0.011, height * 0.014, 1, 12);
+  const highlight = new T.MeshStandardMaterial({color:0xffba57,emissive:0x9b5600});
   const joints = parents.map(() => new T.Mesh(sphere, material));
   joints[head].scale.set(2.15, 2.7, 2.3);
   const bones = parents.slice(1).map(() => new T.Mesh(shaft, material));
@@ -36,9 +37,22 @@ function skeleton(frames, parents, color, floor, height, head) {
   return {
     scene,
     fog: scene.fog,
-    update(index, follow) {
+    update(index, follow, contact, method) {
       const pose = frames[Math.min(index, frames.length - 1)];
       joints.forEach((joint, i) => joint.position.fromArray(pose[i]));
+      if (contact) {
+        const sample = Math.min(index,frames.length-1);
+        if (method === 'ik') {
+          for (const leg of contact.ik.legs) {
+            leg.ids.forEach((id, i) => joints[id].position.fromArray(leg.positions[sample][i]));
+          }
+        }
+        contact.toes.forEach((id,i) => {
+          const on = contact.stance[sample][i];
+          joints[id].material = on ? highlight : material;
+          joints[id].scale.setScalar(on ? 1.6 : 1);
+        });
+      }
       bones.forEach((bone, i) => {
         const a = joints[parents[i + 1]].position;
         const b = joints[i + 1].position;
@@ -51,13 +65,19 @@ function skeleton(frames, parents, color, floor, height, head) {
       });
       const root = joints[0].position;
       rig.position.set(follow ? -root.x : 0, 0, follow ? -root.z : 0);
-      grid.position.x = rig.position.x % (height / 4);
-      grid.position.z = rig.position.z % (height / 4);
+      if (method === 'root') {
+        const [dx,dz] = contact.offsets[Math.min(index,frames.length-1)];
+        rig.position.x += dx;
+        rig.position.z += dz;
+      }
+      grid.position.x = follow ? -root.x % (height / 4) : 0;
+      grid.position.z = follow ? -root.z % (height / 4) : 0;
     },
     dispose() {
       sphere.dispose();
       shaft.dispose();
       material.dispose();
+      highlight.dispose();
       grid.geometry.dispose();
       grid.material.dispose();
     }
@@ -75,6 +95,9 @@ export function createViewer() {
   orbit.maxPolarAngle = Math.PI * 0.54;
   const slider = byId('playhead'), play = byId('play-motion');
   const follow = byId('follow');
+  const compare = byId('compare-contact');
+  const method = byId('contact-method');
+  let tracks, editLabel;
   let rigs = [], fps, count, frame, bounds, height, timer, start, offset;
   function paint() {
     if (!rigs.length || !canvas.clientWidth) return;
@@ -92,7 +115,8 @@ export function createViewer() {
     frame = Math.max(0, Math.min(count - 1, index));
     slider.value = frame;
     byId('clock').textContent = (frame/fps).toFixed(2) + ' / ' + ((count-1)/fps).toFixed(2) + ' s';
-    rigs.forEach(rig => rig.update(frame, follow.checked));
+    rigs.forEach((rig,i) => rig.update(frame, follow.checked,
+      compare.checked ? tracks.contact : null, compare.checked && i === 1 ? method.value : null));
     paint();
   }
   function reset() {
@@ -153,11 +177,13 @@ export function createViewer() {
     rigs.forEach(rig => rig.dispose());
     rigs = [];
   }
-  return {
-    clear, pause, resize,
-    load(data) {
+  function rebuild(index) {
+      const data = tracks;
+      const {edited, parents} = data;
+      const original = compare.checked ? edited : data.original;
+      byId('original-track').textContent = compare.checked ? 'Before' : 'Original';
+      updateMethod();
       clear();
-      const {original, edited, parents} = data;
       fps = data.fps;
       count = Math.max(original.length,edited.length);
       slider.max = count-1;
@@ -169,8 +195,40 @@ export function createViewer() {
       height = Math.max(0.1,bounds.max.y-bounds.min.y);
       rigs = [original,edited].map((track,i) => skeleton(track,parents,i ? 0x70ecc1 : 0x9bbef6,bounds.min.y,height,data.head));
       resize();
-      seek(0);
+      seek(index);
       reset();
+  }
+  function updateMethod() {
+    const stats = tracks.contact;
+    const ik = method.value === 'ik';
+    const name = ik ? 'Leg IK' : 'Root shift';
+    byId('edited-track').textContent = compare.checked ? name : editLabel;
+    if (stats?.samples) {
+      const after = ik ? stats.ik.after : stats.after;
+      byId('contact-metric').textContent = 'Toe drift · ' + stats.before + ' → ' + after + ' cm/s';
+    }
+  }
+  method.onchange = () => {
+    if (!compare.checked) {
+      compare.checked = true;
+      rebuild(frame);
+    } else {
+      updateMethod();
+      seek(frame);
+    }
+  };
+  compare.onchange = () => rebuild(frame);
+  return {
+    clear, pause, resize,
+    load(data) {
+      tracks = data;
+      editLabel = byId('edited-track').textContent;
+      compare.checked = false;
+      const stats = data.contact;
+      byId('contact-tools').hidden = !stats?.samples;
+      method.hidden = !stats?.ik;
+      method.value = stats?.ik ? 'ik' : 'root';
+      rebuild(0);
     }
   };
 }

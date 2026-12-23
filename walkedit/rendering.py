@@ -49,6 +49,8 @@ def render_edit(source, body_model, destination, plan):
         model.parents[:22].tolist(),
         fps,
         head=15,
+        toes=[10, 11],
+        source_times=metadata["source_times"],
     )
     label = f"Retimed / {plan.speed:g}x" + (
         " / interval" if plan.start is not None else ""
