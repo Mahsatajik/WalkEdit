@@ -237,6 +237,10 @@ class Workspace:
             target = EditPlan(**snapshot["versions"][snapshot["cursor"] - 1]["plan"])
             description = "Undo and restore " + target.describe()
         else:
+            if command.plan.style and not info.get("sample"):
+                raise CommandError(
+                    "Walking styles require the ACCAD demo. Start with --demo."
+                )
             description = command.plan.validate(info["span"]).describe()
             target = command.plan
         with self.lock:
@@ -281,6 +285,10 @@ class Workspace:
                         command.plan, EditPlan
                     ):
                         raise CommandError("Expected a timing edit or undo.")
+                    if command.plan.style and not info.get("sample"):
+                        raise CommandError(
+                            "Walking styles require the ACCAD demo. Start with --demo."
+                        )
                     command.plan.validate(info["span"])
             except CommandError as error:
                 append(data, "assistant", str(error))

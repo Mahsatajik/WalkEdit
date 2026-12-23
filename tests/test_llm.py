@@ -103,6 +103,17 @@ class ModelTests(unittest.TestCase):
                     ),
                 )("change timing", EditPlan(), 2)
 
+    def test_style_suggestion_preserves_timing(self):
+        model = LanguageModel(
+            "local",
+            "local",
+            transport=httpx.MockTransport(
+                lambda request: reply(BASE | {"action": "energetic", "value": 70})
+            ),
+        )
+        plan = model("More energy", EditPlan(1.5, 0, 1), 2).plan
+        self.assertEqual(plan, EditPlan(1.5, 0, 1, style="energetic", strength=70))
+
     def test_unavailable_or_malformed_provider(self):
         def timeout(request):
             raise httpx.ReadTimeout("sensitive provider details")

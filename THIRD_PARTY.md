@@ -16,3 +16,5 @@ The hero image, SMPL-X GIF, and SMPL-X MP4 show the reconstructed KTH demonstrat
 Raw datasets, body models, pretrained weights, and generated parameter tensors are stored outside the tracked source tree.
 
 The bundled `web/walk-demo.json` is a cropped, centered and retimed joint animation derived from Figure Quick Walk by ACCAD / The Ohio State University, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+The regression and covariance statistics in `walkedit/gait_stats.json` are derived from Figure Quick Walk by ACCAD / The Ohio State University ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). See [fitting details](docs/GENERATION.md).

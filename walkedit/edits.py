@@ -2,6 +2,8 @@
 
 from dataclasses import asdict, dataclass
 
+STYLES = ("tired", "confident", "energetic")
+
 
 class CommandError(ValueError):
     """A command needs clarification before any motion is changed."""
@@ -13,10 +15,19 @@ class EditPlan:
     start: float | None = None
     end: float | None = None
     transition: float = 0.0
+    style: str | None = None
+    strength: int = 100
+    seed: int = 0
 
     def validate(self, duration):
         from .timing import validate_interval
 
+        if self.style is not None and self.style not in STYLES:
+            raise CommandError("Choose tired, confident or energetic.")
+        if type(self.strength) is not int or not 1 <= self.strength <= 100:
+            raise CommandError("Use a style strength from 1 to 100 percent.")
+        if type(self.seed) is not int or not 0 <= self.seed <= 2147483647:
+            raise CommandError("Invalid variation seed.")
         if (self.start is None) != (self.end is None):
             raise CommandError("Specify both interval boundaries.")
         if not 0.25 <= self.speed <= 4:
@@ -28,7 +39,11 @@ class EditPlan:
         return self
 
     def to_dict(self):
-        return asdict(self)
+        data = asdict(self)
+        if self.style is None:
+            for field in ("style", "strength", "seed"):
+                del data[field]
+        return data
 
     def describe(self):
         scope = (
@@ -39,7 +54,10 @@ class EditPlan:
         ramp = (
             f", with {self.transition:g}s smooth transitions" if self.transition else ""
         )
-        return f"{self.speed:g}x speed over {scope}{ramp}"
+        description = f"{self.speed:g}x speed over {scope}{ramp}"
+        if self.style:
+            description += f" · {self.style} upper body at {self.strength}% over the full clip (seed {self.seed})"
+        return description
 
 
 @dataclass(frozen=True)

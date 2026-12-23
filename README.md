@@ -41,14 +41,14 @@ Reconstruction, editing, and rendering run independently through a documented mo
 
 **Type a timing command. Get a new 3D motion and a rendered comparison.** English commands run locally by default. [Optional language models](docs/LANGUAGE.md) can propose timing changes using llama.cpp or OpenAI. Review each suggestion before rendering.
 
-### Try an editable skeleton without a body model
+### Generate walking styles without a body model
 
 ```bash
 python -m pip install -r requirements-demo.txt
 python walkedit_app.py --demo
 ```
 
-Open http://127.0.0.1:7863 to edit the ACCAD sample. To use natural language, follow the [provider setup](docs/LANGUAGE.md#choose-a-provider).
+Open http://127.0.0.1:7863 to edit the ACCAD sample. Try **Walk tired**, **Walk confident** or **Walk energetic**, then select **New variation**. The [gait-conditioned generator](docs/GENERATION.md) samples arm motion and adjusts posture while preserving the original footsteps. To use natural language, follow the [provider setup](docs/LANGUAGE.md#choose-a-provider).
 
 ![WalkEdit chat workspace](docs/assets/chat-workspace.jpg)
 

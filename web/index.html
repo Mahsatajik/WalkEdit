@@ -45,7 +45,18 @@
 <select id="rate" aria-label="Preview playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
 </div></div>
 <div class="video-stage" id="video-stage"><video id="comparison" controls playsinline preload="metadata" aria-label="Original and retimed SMPL-X motion comparison"></video><div id="empty-stage"><svg viewBox="0 0 80 100" fill="none" aria-hidden="true"><circle cx="43" cy="13" r="8"/><path d="m42 26-7 25 18 12 7 25M35 51 23 72 9 88M40 30 23 38 9 32M40 30 55 41 70 40"/></svg><p>Your next edit starts with a sentence.</p></div></div>
-<div class="comparison-note"><span class="legend"><i></i>Original <i></i>Edited</span><span>Same body. Same camera. A different clock.</span></div>
+<section id="style-tools" hidden aria-label="Generate upper-body motion">
+<div class="style-title"><h3>Walk style</h3><span id="style-current">Original</span></div>
+<div class="style-row">
+<select id="walk-style" aria-label="Walk style"><option value="tired">Tired</option><option value="confident">Confident</option><option value="energetic">Energetic</option></select>
+<label for="style-strength">Strength <output id="style-value">100%</output></label>
+<input id="style-strength" type="range" min="1" max="100" value="100">
+<button id="generate-style">Generate</button>
+</div>
+<div class="style-row"><button id="vary-style">New variation</button><button id="clear-style">Clear style</button>
+<span>Upper body only · Footsteps preserved</span></div>
+</section>
+<div class="comparison-note"><span class="legend"><i></i>Original <i></i>Edited</span><span>Shared camera · Synchronized playback</span></div>
 <div class="metrics"><div><span>EDIT SPEED</span><strong id="speed">1<span>×</span></strong></div><div><span>EDITED MOTION</span><strong id="edited-duration">—</strong></div><div><span>SOURCE MOTION</span><strong id="source-duration">—</strong></div></div>
 <section class="time-map" aria-label="Edit timing"><div class="time-map-heading"><h3>Source-time map</h3><span id="scope">Whole motion</span></div><svg id="time-plot" viewBox="0 0 720 100" role="img" aria-label="Source time as a function of output time"><path class="grid-line" d="M12 12H708M12 50H708M12 88H708"/><path id="identity-line" d="M12 88 708 12"/><path id="time-line" d="M12 88 708 12"/></svg><div class="plot-caption"><span>Output time →</span><span id="ramp">No transition ramp</span></div></section>
 <div class="exports"><span id="render-details">A command creates a new motion file and MP4.</span><div><a id="download-video" class="download" aria-disabled="true">MP4 <span aria-hidden="true">↗</span></a><a id="download-motion" class="download" aria-disabled="true">Motion .pt <span aria-hidden="true">↗</span></a><a id="download-plan" class="download" aria-disabled="true">Edit JSON <span aria-hidden="true">↗</span></a></div></div>

@@ -1,8 +1,7 @@
 # Timing suggestions with language models
 
 WalkEdit runs with the deterministic English parser by default. AI suggestions
-are optional. They support one timing change, reset or undo per request.
-The model cannot create poses, change direction or generate a new gait.
+are optional. They support one timing change, reset or undo per request. In the ACCAD demo they can also propose one [upper-body style](GENERATION.md) with a strength. The local generator computes poses.
 
 ## Try it without SMPL-X
 
@@ -62,7 +61,7 @@ Keep the app on localhost as it has no authentication.
    to render or **Dismiss** to close the preview. Editing the input hides it.
    Quick buttons and the dedicated Undo button always use the local parser.
 
-Only the current request, timing plan and source span accompany the fixed
+Only the current request, edit settings and source span accompany the fixed
 instructions and schema. Uploaded clips, tensors, paths and chat history stay
 local. OpenAI requests set `store` to false. Provider retention policies still
 apply. Failure leaves the previous edit intact. There is no automatic cloud

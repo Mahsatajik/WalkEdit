@@ -69,6 +69,27 @@ def parse_command(message, current, duration):
     ):
         return Command("edit", EditPlan())
     check_timing_request(text)
+    if text in ("new variation", "another variation"):
+        if not current.style:
+            raise CommandError("Choose a walking style first.")
+        return Command(
+            "edit", replace(current, seed=current.seed + 1).validate(duration)
+        )
+    if text in ("clear style", "original style"):
+        return Command("edit", replace(current, style=None, strength=100, seed=0))
+    style = re.fullmatch(
+        r"(?:walk |style |make (?:it|him|her|the walk|the person) (?:look |walk )?)?"
+        r"(?:more )?(tired|confident|energetic)(?:ly|ally)?(?: (?:at )?(\d{1,3})%)?(?: seed (\d{1,10}))?[.!]?",
+        text,
+    )
+    if style:
+        plan = replace(
+            current,
+            style=style[1],
+            strength=int(style[2] or 100),
+            seed=int(style[3] or 0),
+        )
+        return Command("edit", plan.validate(duration))
     updates = {}
     interval = _single_match(INTERVAL, text, "Use one source interval per edit.")
     if interval:

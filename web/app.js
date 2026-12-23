@@ -12,6 +12,9 @@ const post = value => ({method:'POST',headers:{'Content-Type':'application/json'
 function showError(error) { $('error').textContent = error.message; $('error').hidden = false; }
 function controls(busy) {
   pending = busy;
+  const noStyle = busy || !session?.plan?.style;
+  $('vary-style').disabled = $('clear-style').disabled = noStyle;
+  $('generate-style').disabled = $('walk-style').disabled = $('style-strength').disabled = busy;
   const unavailable = busy || !session?.source;
   $('clip').disabled = busy || !uploadReady;
   $('reconstruct').disabled = $('clip').disabled || !$('clip').files.length;
@@ -90,6 +93,15 @@ function demo() {
 }
 function display(data) {
   session = data;
+  $('style-tools').hidden = !data.source?.sample;
+  if (data.source?.sample && data.revision !== displayedRevision) {
+    const {style, strength, seed} = data.plan;
+    $('style-current').textContent = style ? style+' · '+strength+'% · seed '+seed : 'Original';
+    $('walk-style').value = style || 'tired';
+    $('style-strength').value = strength || 100;
+    $('style-value').textContent = $('style-strength').value + '%';
+  }
+  updateHint();
   localStorage.setItem('walkedit-session', data.id);
   messages(data.messages);
   $('status-text').textContent = data.message;
@@ -120,6 +132,12 @@ function display(data) {
     $('edited-duration').textContent = `${data.result.edited_seconds.toFixed(2)} s`;
     $('render-details').textContent = `${data.result.edited_frames} edited frames · final pose held after completion`;
     const downloads = [['download-plan','edit.json']];
+    if (data.result.sample) {
+      $('download-motion').firstChild.textContent = 'Joints JSON ';
+      downloads.push(['download-motion','joints.json']);
+    } else {
+      $('download-motion').firstChild.textContent = 'Motion .pt ';
+    }
     if (!data.result.sample) downloads.push(['download-video','comparison.mp4'],['download-motion','edited.pt']);
     for (const [id,file] of downloads) {
       $(id).href = base + file + '?download=true';
@@ -134,6 +152,7 @@ function display(data) {
     $('identity-line').setAttribute('d',`M12 88 L${12+696*data.source.span/maxOutput} 12`);
     const keep3D = !$('viewer').hidden && displayedRevision !== null;
     configureViewer(data.result.viewer ? base+'joints.json' : null, 'Body joints · '+data.result.output_fps+' FPS', data.plan.speed);
+    if (data.plan.style) $('edited-track').textContent = data.plan.style+' · '+data.plan.strength+'%';
     if ((data.result.sample || keep3D) && data.result.viewer) openViewer();
     displayedRevision = data.revision;
   }
@@ -144,6 +163,14 @@ async function poll() {
   try { const data = await api(`/api/sessions/${session.id}`); display(data); if (processing(data)) polling = setTimeout(poll,1000); }
   catch(error) { controls(false); showError(error); $('status-text').textContent = 'Connection interrupted. Reload to check the render.'; }
 }
+function updateHint() {
+  const hint = session?.source?.sample ? 'Try “Walk tired” or “Style confident at 70%”.' : 'Timing edits only for SMPL-X motion.';
+  document.querySelector('.chat-note').textContent = hint + ' Quick buttons run locally.';
+}
+$('style-strength').oninput = () => { $('style-value').textContent = $('style-strength').value+'%'; };
+$('generate-style').onclick = () => send('Style '+$('walk-style').value+' at '+$('style-strength').value+'%');
+$('vary-style').onclick = () => send('New variation');
+$('clear-style').onclick = () => send('Clear style');
 let suggestion = null;
 function dismiss() {
   suggestion = null;
@@ -155,7 +182,7 @@ function configureLanguage(provider) {
   $('parser-name').textContent = 'Local commands · Optional AI suggestions';
   $('provider-name').textContent = provider === 'openai' ? 'Suggest with OpenAI' : 'Suggest with local AI';
   $('provider-note').textContent = provider === 'openai'
-    ? 'When selected, typed requests, current timing and clip length go to OpenAI. Usage may incur charges.'
+    ? 'When selected, typed requests, edit settings and clip length go to OpenAI. Usage may incur charges.'
     : 'When selected, typed requests go to a local model. Review the timing before applying.';
 }
 $('use-model').onchange = () => {
@@ -163,10 +190,8 @@ $('use-model').onchange = () => {
   const enabled = $('use-model').checked;
   $('command-hint').textContent = enabled ? 'Enter to preview · Apply to render' : 'Enter to send · Shift + Enter for a new line';
   $('command').placeholder = enabled ? 'Play the first second at half speed' : 'Set speed to 1.5x';
-  $('send').setAttribute('aria-label', enabled ? 'Preview timing suggestion' : 'Send motion command');
-  document.querySelector('.chat-note').textContent = enabled
-    ? 'AI can suggest timing edits. Quick buttons always run locally.'
-    : 'Local commands support timing changes only.';
+  $('send').setAttribute('aria-label', enabled ? 'Preview motion suggestion' : 'Send motion command');
+  updateHint();
 };
 $('command').addEventListener('input',dismiss);
 $('dismiss-plan').onclick = () => { dismiss(); $('command').focus(); };
@@ -259,6 +284,11 @@ async function initialize() {
     configureLanguage(health.llm);
     defaultReady = health.ready;
     uploadReady = !health.upload_error;
+    if (health.source?.sample) {
+      $('upload-form').hidden = !uploadReady;
+      document.querySelector('.model-tag').textContent = 'ACCAD / Motion styles';
+      document.querySelector('.intro').textContent = 'Generate an upper-body style or change the timing of the walk.';
+    }
     setupNote = health.upload_error || 'Processed locally. The video is removed after fitting.';
     $('upload-note').textContent = setupNote;
     const saved = localStorage.getItem('walkedit-session');
