@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import tmed
 from .commands import parse_command
 from .edits import CommandError
 from .llm import LanguageModel
@@ -107,6 +108,7 @@ def create_app(
         )
         return {
             "ready": setup_error is None,
+            "motionfix": demo and tmed.available(),
             "llm": llm.provider if llm else None,
             "upload_error": upload_error(),
             "error": setup_error,

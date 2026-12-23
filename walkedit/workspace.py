@@ -4,10 +4,21 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import RLock
 from uuid import uuid4
 
+from . import tmed
 from .commands import parse_command
 from .edits import Command, CommandError, EditPlan
 from .reconstruction import fingerprint
 from .sample import render_sample
+
+
+def validate_edit(plan, info):
+    if plan.motionfix is not None and (not info.get("sample") or not tmed.available()):
+        raise CommandError(
+            "MotionFix requires --demo and local weights. Run python scripts/prepare_tmed.py first."
+        )
+    if plan.style and not info.get("sample"):
+        raise CommandError("Walking styles require the ACCAD demo. Start with --demo.")
+    return plan.validate(info["span"])
 
 
 class Conflict(Exception):
@@ -237,11 +248,7 @@ class Workspace:
             target = EditPlan(**snapshot["versions"][snapshot["cursor"] - 1]["plan"])
             description = "Undo and restore " + target.describe()
         else:
-            if command.plan.style and not info.get("sample"):
-                raise CommandError(
-                    "Walking styles require the ACCAD demo. Start with --demo."
-                )
-            description = command.plan.validate(info["span"]).describe()
+            description = validate_edit(command.plan, info).describe()
             target = command.plan
         with self.lock:
             data = self.read(session)
@@ -285,11 +292,7 @@ class Workspace:
                         command.plan, EditPlan
                     ):
                         raise CommandError("Expected a timing edit or undo.")
-                    if command.plan.style and not info.get("sample"):
-                        raise CommandError(
-                            "Walking styles require the ACCAD demo. Start with --demo."
-                        )
-                    command.plan.validate(info["span"])
+                    validate_edit(command.plan, info)
             except CommandError as error:
                 append(data, "assistant", str(error))
                 data.update(state="ready", message="Command needs clarification")
@@ -323,7 +326,9 @@ class Workspace:
             (self.store.session_path(session) / revision).mkdir()
             data.update(
                 state="rendering",
-                message="Retiming motion and rendering a new comparison",
+                message="Generating full-body motion with TMED…"
+                if plan.motionfix
+                else "Retiming motion and rendering a new comparison",
             )
             append(data, "assistant", "Rendering " + plan.describe() + ".")
             self.store.save(data)

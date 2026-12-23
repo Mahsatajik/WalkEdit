@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const video = $('comparison');
 let uploadReady = false, defaultReady = false;
+let motionFixReady = false;
 let session = null, polling = null, displayedRevision = null, messageCount = 0, pending = false;
 async function api(path, options) {
   const response = await fetch(path, options);
@@ -12,7 +13,8 @@ const post = value => ({method:'POST',headers:{'Content-Type':'application/json'
 function showError(error) { $('error').textContent = error.message; $('error').hidden = false; }
 function controls(busy) {
   pending = busy;
-  const noStyle = busy || !session?.plan?.style;
+  const noStyle = busy || !(session?.plan?.style || session?.plan?.motionfix);
+  $('motionfix-run').disabled = $('motionfix-prompt').disabled = busy;
   $('vary-style').disabled = $('clear-style').disabled = noStyle;
   $('generate-style').disabled = $('walk-style').disabled = $('style-strength').disabled = busy;
   const unavailable = busy || !session?.source;
@@ -94,9 +96,10 @@ function demo() {
 function display(data) {
   session = data;
   $('style-tools').hidden = !data.source?.sample;
+  $('motionfix-tools').hidden = !motionFixReady || !data.source?.sample;
   if (data.source?.sample && data.revision !== displayedRevision) {
-    const {style, strength, seed} = data.plan;
-    $('style-current').textContent = style ? style+' · '+strength+'% · seed '+seed : 'Original';
+    const {style, strength, seed, motionfix} = data.plan;
+    $('style-current').textContent = motionfix ? 'MotionFix · seed '+seed : style ? style+' · '+strength+'% · seed '+seed : 'Original';
     $('walk-style').value = style || 'tired';
     $('style-strength').value = strength || 100;
     $('style-value').textContent = $('style-strength').value + '%';
@@ -152,6 +155,7 @@ function display(data) {
     $('identity-line').setAttribute('d',`M12 88 L${12+696*data.source.span/maxOutput} 12`);
     const keep3D = !$('viewer').hidden && displayedRevision !== null;
     configureViewer(data.result.viewer ? base+'joints.json' : null, 'Body joints · '+data.result.output_fps+' FPS', data.plan.speed);
+    if (data.plan.motionfix) $('edited-track').textContent = 'MotionFix · TMED';
     if (data.plan.style) $('edited-track').textContent = data.plan.style+' · '+data.plan.strength+'%';
     if ((data.result.sample || keep3D) && data.result.viewer) openViewer();
     displayedRevision = data.revision;
@@ -168,6 +172,11 @@ function updateHint() {
   document.querySelector('.chat-note').textContent = hint + ' Quick buttons run locally.';
 }
 $('style-strength').oninput = () => { $('style-value').textContent = $('style-strength').value+'%'; };
+$('motionfix-tools').onsubmit = event => {
+  event.preventDefault();
+  const prompt = $('motionfix-prompt').value.trim();
+  if (prompt) send('MotionFix: '+prompt);
+};
 $('generate-style').onclick = () => send('Style '+$('walk-style').value+' at '+$('style-strength').value+'%');
 $('vary-style').onclick = () => send('New variation');
 $('clear-style').onclick = () => send('Clear style');
@@ -281,6 +290,7 @@ async function initialize() {
   controls(true);
   try {
     const health = await api('/api/health');
+    motionFixReady = health.motionfix;
     configureLanguage(health.llm);
     defaultReady = health.ready;
     uploadReady = !health.upload_error;

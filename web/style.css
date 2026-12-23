@@ -62,3 +62,7 @@
 @media(max-width:550px){#generate-style{width:100%}.style-row span{margin-left:0}#style-tools{margin:10px 6px}}
 
 #upload-form[hidden]{display:none}
+#motionfix-tools{border-top:1px solid var(--border);padding-top:14px;margin-top:14px}
+#motionfix-tools label{font-weight:600;color:var(--text)}
+#motionfix-prompt{flex:1 1 200px;min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;font:inherit;padding:9px}
+#motionfix-tools p{font-size:12px;margin:9px 0 0}

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import tmed
 from .generation import generate, unit
 from .storage import write_json
 from .timing import interpolate, source_times
@@ -33,7 +34,12 @@ def render_sample(destination, plan):
     times = source_times(len(original), fps, fps, **timing)
     clock = np.arange(len(original)) / fps
     edited = interpolate(original, clock, times)
-    if plan.get("style"):
+    if plan.get("motionfix"):
+        prediction = tmed.edit(
+            original, data["parents"], plan["motionfix"], plan["seed"]
+        )
+        edited = interpolate(prediction, clock, times)
+    elif plan.get("style"):
         draw = generate(
             original, fps, plan["style"], plan["strength"] / 100, plan["seed"]
         )
@@ -54,7 +60,7 @@ def render_sample(destination, plan):
         data["parents"],
         fps,
         head=data["head"],
-        toes=data["contact"]["toes"],
+        toes=None if plan.get("motionfix") else data["contact"]["toes"],
         source_times=times,
     )
     result = {

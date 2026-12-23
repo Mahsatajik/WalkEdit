@@ -18,10 +18,19 @@ class EditPlan:
     style: str | None = None
     strength: int = 100
     seed: int = 0
+    motionfix: str | None = None
 
     def validate(self, duration):
         from .timing import validate_interval
 
+        if self.motionfix is not None and (
+            self.style
+            or not isinstance(self.motionfix, str)
+            or not 1 <= len(self.motionfix.strip()) <= 240
+        ):
+            raise CommandError(
+                "Use a separate MotionFix instruction of 1–240 characters."
+            )
         if self.style is not None and self.style not in STYLES:
             raise CommandError("Choose tired, confident or energetic.")
         if type(self.strength) is not int or not 1 <= self.strength <= 100:
@@ -40,9 +49,12 @@ class EditPlan:
 
     def to_dict(self):
         data = asdict(self)
+        if self.motionfix is None:
+            del data["motionfix"]
         if self.style is None:
-            for field in ("style", "strength", "seed"):
-                del data[field]
+            del data["style"], data["strength"]
+            if self.motionfix is None:
+                del data["seed"]
         return data
 
     def describe(self):
@@ -57,6 +69,10 @@ class EditPlan:
         description = f"{self.speed:g}x speed over {scope}{ramp}"
         if self.style:
             description += f" · {self.style} upper body at {self.strength}% over the full clip (seed {self.seed})"
+        if self.motionfix:
+            description += (
+                f" · MotionFix full clip (seed {self.seed}): {self.motionfix}"
+            )
         return description
 
 

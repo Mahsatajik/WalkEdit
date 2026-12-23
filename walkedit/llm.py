@@ -83,7 +83,11 @@ class Intent(BaseModel):
             return Command(
                 "edit",
                 replace(
-                    current, style=self.action, strength=int(self.value), seed=0
+                    current,
+                    motionfix=None,
+                    style=self.action,
+                    strength=int(self.value),
+                    seed=0,
                 ).validate(span),
             )
         if self.action in ("undo", "reset"):
@@ -158,7 +162,11 @@ class LanguageModel:
         if not text.strip():
             raise CommandError("Enter a timing request.")
         check_timing_request(text.lower())
-        context = {"span": span, "current": current.to_dict(), "request": text}
+        context = {
+            "span": span,
+            "current": replace(current, motionfix=None).to_dict(),
+            "request": text,
+        }
         payload = {
             "model": self.model,
             "messages": [
