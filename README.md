@@ -1,12 +1,10 @@
 <div align="center">
 
-![WalkEdit — Recover motion. Change its rhythm.](docs/assets/hero.png)
-
 # WalkEdit
 
-**Recover human motion from video. Edit its timing in 3D.**
+**Drag a joint, set keyframes and compare the edited walk in 3D.**
 
-A computer vision baseline for monocular SMPL-X fitting, temporal motion editing, and reproducible visual comparison.
+Try the skeleton editor without body models, or reconstruct and retime your own video with SMPL-X.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-8bbaf5?style=flat-square)
 ![SMPL-X](https://img.shields.io/badge/Body_model-SMPL--X-6ce5bd?style=flat-square)
@@ -17,7 +15,27 @@ A computer vision baseline for monocular SMPL-X fitting, temporal motion editing
 
 </div>
 
-## See the motion
+## Edit a gesture without changing the pace
+
+![Drag the right wrist, set two keyframes and replay the walk at its original speed](docs/assets/joint-editor.gif)
+
+**Watch the right wrist on the green skeleton.** The two gold diamonds mark targets at 1.400 and 2.133 seconds. The arm returns to its original motion by 3.000 seconds. The legs, the walk speed and all frames outside 0.500–3.000 seconds stay unchanged.
+
+```bash
+python -m pip install -r requirements-demo.txt
+python walkedit_app.py --demo
+```
+
+Open [the local editor](http://127.0.0.1:7863), scrub to a frame, drag a wrist or ankle on the right, and choose **Save keys**. [Joint editor guide](docs/KEYFRAMES.md)
+
+| Task | Earlier chat demo | Current workspace |
+| --- | --- | --- |
+| Change timing | English speed and interval commands on a prepared motion | Same commands plus optional reviewed LLM suggestions |
+| Edit a pose | Timing controls only | Drag endpoints, blend poses, generate styles and stabilize steps on the bundled walk |
+| Inspect the result | Rendered video | Synchronized 3D views, scrubbing, joint JSON and revision history |
+| Start from video | Fit separately before opening chat | Upload and reconstruct in the web app with the required model files |
+
+## Change speed on a reconstructed video
 
 ![Original and 1.5x SMPL-X motion from one fixed camera](docs/assets/smplx-comparison.gif)
 
@@ -30,7 +48,8 @@ A **2.00-second** walking clip from KTH is reconstructed as SMPL-X motion and re
 | Stage | Implementation | Output |
 | --- | --- | --- |
 | Recover | Video landmarks, confidence-weighted SMPL-X joint fitting, temporal regularization | Pose, orientation, shared body shape, estimated root translation |
-| Edit | Source-time mapping, linear translation interpolation, quaternion SLERP | A motion with a new duration or locally edited interval |
+| Pose | Endpoint keyframes, two-link IK, region masks and optional MotionFix generation | Editable ACCAD joint tracks |
+| Retime | Source-time mapping, linear translation interpolation, quaternion SLERP | A motion with a new duration or locally edited interval |
 | Compare | Mesh generation and shared-camera OpenGL rendering | Side-by-side video and fitting diagnostics |
 
 Reconstruction, editing, and rendering run independently through a documented motion format. Swap the reconstruction source or add a time map while reusing the downstream stages. See the [method](docs/METHOD.md) and [experiment plan](docs/RESEARCH.md).
@@ -43,10 +62,7 @@ Reconstruction, editing, and rendering run independently through a documented mo
 
 ### Generate walking styles without a body model
 
-```bash
-python -m pip install -r requirements-demo.txt
-python walkedit_app.py --demo
-```
+Start the [joint editor](#edit-a-gesture-without-changing-the-pace) first.
 
 Open http://127.0.0.1:7863 to edit the ACCAD sample. Try **Walk tired**, **Walk confident** or **Walk energetic**, then select **New variation**. The [gait-conditioned generator](docs/GENERATION.md) samples arm motion and adjusts posture while preserving the original footsteps. To use natural language, follow the [provider setup](docs/LANGUAGE.md#choose-a-provider).
 

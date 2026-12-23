@@ -1,6 +1,7 @@
 """Single-worker editing service with persistent undo history."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from threading import RLock
 from uuid import uuid4
 
@@ -12,7 +13,9 @@ from .sample import render_sample
 
 
 def validate_edit(plan, info):
-    if plan.region is not None and not info.get("sample"):
+    if (plan.region is not None or plan.keyframes is not None) and not info.get(
+        "sample"
+    ):
         raise CommandError(
             "Motion refinement requires the ACCAD demo. Start with --demo."
         )
@@ -267,6 +270,25 @@ class Workspace:
             }
             self.store.save(data)
             return {"id": token, "description": description, "plan": target.to_dict()}
+
+    def keyframes(self, session, revision, layer):
+        with self.lock:
+            data = self.read(session)
+            version = data["versions"][data["cursor"]]
+            if (
+                not (data.get("source", self.info) or {}).get("sample")
+                or version.get("revision") != revision
+            ):
+                raise Conflict(
+                    "Reload the current demo revision before editing joints."
+                )
+            plan = replace(EditPlan(**version["plan"]), keyframes=layer)
+            validate_edit(plan, data.get("source", self.info))
+            return self.message(
+                session,
+                "Apply joint keys" if layer else "Clear joint keys",
+                approved=Command("edit", plan),
+            )
 
     def apply_suggestion(self, session, token):
         with self.lock:

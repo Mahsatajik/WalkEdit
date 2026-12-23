@@ -7,6 +7,7 @@ import numpy as np
 
 from . import tmed
 from .generation import generate, unit
+from .keyframes import apply_keys
 from .refinement import constrain, plant_feet
 from .storage import write_json
 from .timing import interpolate, source_times
@@ -62,6 +63,10 @@ def render_sample(destination, plan):
             stats = plant_feet(
                 original, edited, fps, data["contact"]["toes"], times, data["parents"]
             )
+    layer = plan.get("keyframes")
+    before_keys = edited if layer else None
+    if layer:
+        edited = apply_keys(edited, times, layer)
     write_tracks(
         destination / "joints.json",
         original,
@@ -69,7 +74,10 @@ def render_sample(destination, plan):
         data["parents"],
         fps,
         head=data["head"],
-        toes=None if plan.get("motionfix") or stats else data["contact"]["toes"],
+        before_keys=before_keys,
+        toes=None
+        if plan.get("motionfix") or stats or layer
+        else data["contact"]["toes"],
         source_times=times,
     )
     result = {

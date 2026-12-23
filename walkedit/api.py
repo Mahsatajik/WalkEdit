@@ -24,6 +24,12 @@ from .workspace import Conflict, Workspace
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class KeyframeEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    layer: dict | None
+
+
 class Message(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1, max_length=500)
@@ -177,6 +183,13 @@ def create_app(
         if not llm:
             raise HTTPException(409, "Language model suggestions are disabled.")
         return workspace.apply_suggestion(session, token)
+
+    @app.post("/api/sessions/{session}/keyframes")
+    def keyframes(session: str, request: KeyframeEdit):
+        try:
+            return workspace.keyframes(session, request.revision, request.layer)
+        except CommandError as error:
+            raise HTTPException(422, str(error)) from error
 
     @app.post("/api/sessions/{session}/messages")
     def message(session: str, request: Message):

@@ -13,6 +13,7 @@ const post = value => ({method:'POST',headers:{'Content-Type':'application/json'
 function showError(error) { $('error').textContent = error.message; $('error').hidden = false; }
 function controls(busy) {
   pending = busy;
+  viewer?.editor.lock(busy);
   refineControls();
   const noStyle = busy || !(session?.plan?.style || session?.plan?.motionfix);
   $('motionfix-run').disabled = $('motionfix-prompt').disabled = busy;
@@ -54,6 +55,7 @@ function switchView(use3D) {
 function configureViewer(url, label='', speed=1) {
   requestId++;
   viewer?.clear();
+  viewer?.editor.load(null);
   loadedUrl = null;
   tracksUrl = url;
   switchView(false);
@@ -73,7 +75,11 @@ async function openViewer() {
     if (id !== requestId) return;
     viewer ??= module.createViewer();
     switchView(true);
-    viewer.load(tracks);
+    const source = session?.result;
+    viewer.load(tracks, source?.sample ? {
+      times:source.source_times, keys:session.plan.keyframes, plant:session.plan.plant,
+      save:layer=>send('Save joint keys',false,null,{revision:session.revision,layer})
+    } : null);
     loadedUrl = tracksUrl;
     $('view-label').textContent = label;
   } catch {
@@ -168,6 +174,7 @@ function display(data) {
     if (data.plan.motionfix) $('edited-track').textContent = 'MotionFix · TMED';
     if (data.plan.style) $('edited-track').textContent = data.plan.style+' · '+data.plan.strength+'%';
     if (data.plan.region) $('edited-track').textContent = 'Refined · '+$('refine-current').textContent;
+    if (data.plan.keyframes) $('edited-track').textContent = 'Edited · '+data.plan.keyframes.keys.length+' keys';
     if ((data.result.sample || keep3D) && data.result.viewer) openViewer();
     displayedRevision = data.revision;
   }
@@ -239,7 +246,14 @@ $('dismiss-plan').onclick = () => { dismiss(); $('command').focus(); };
 $('apply-plan').onclick = () => {
   if (suggestion) send($('command').value,false,suggestion.id);
 };
-async function send(text, typed=false, token=null) {
+function abandonDraft() {
+  return !viewer?.editor.dirty || window.confirm('Discard unsaved joint keys?');
+}
+window.addEventListener('beforeunload',event=>{
+  if (viewer?.editor.dirty) { event.preventDefault(); event.returnValue=''; }
+});
+async function send(text, typed=false, token=null, keyEdit=null) {
+  if (!keyEdit && !abandonDraft()) return;
   if (!text.trim() || pending || !session) return;
   dismiss();
   $('error').hidden = true;
@@ -255,7 +269,7 @@ async function send(text, typed=false, token=null) {
       controls(false);
       return;
     }
-    const data = token
+    const data = keyEdit ? await api(base+'/keyframes',post(keyEdit)) : token
       ? await api(base+'/suggestions/'+token+'/apply',{method:'POST'})
       : await api(base+'/messages',post({text}));
     display(data);
@@ -272,6 +286,7 @@ $('command').addEventListener('keydown',event => {if(event.key==='Enter'&&!event
 document.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click',() => send(button.dataset.command)));
 $('undo').addEventListener('click',() => send('Undo'));
 async function newSession() {
+  if (!abandonDraft()) return;
   const data = await api('/api/sessions',{method:'POST'});
   openSession(data);
 }
@@ -301,7 +316,7 @@ $('clip').addEventListener('change', () => {
 $('upload-form').addEventListener('submit',async event => {
   event.preventDefault();
   const file = $('clip').files[0];
-  if (!file || pending || !uploadReady) return;
+  if (!file || pending || !uploadReady || !abandonDraft()) return;
   controls(true);
   $('error').hidden = true;
   $('upload-note').textContent = 'Uploading clip…';
@@ -328,8 +343,8 @@ async function initialize() {
     uploadReady = !health.upload_error;
     if (health.source?.sample) {
       $('upload-form').hidden = !uploadReady;
-      document.querySelector('.model-tag').textContent = 'ACCAD / Motion styles';
-      document.querySelector('.intro').textContent = 'Generate an upper-body style or change the timing of the walk.';
+      document.querySelector('.model-tag').textContent = 'ACCAD / Joint editor';
+      document.querySelector('.intro').textContent = 'Drag a wrist or ankle on the edited walk, then save your joint keys.';
     }
     setupNote = health.upload_error || 'Processed locally. The video is removed after fitting.';
     $('upload-note').textContent = setupNote;

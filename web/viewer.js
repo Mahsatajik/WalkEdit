@@ -1,3 +1,4 @@
+import {createEditor} from './keyframes.js';
 import * as T from './vendor/three.js';
 
 const byId = id => document.getElementById(id);
@@ -35,7 +36,7 @@ function skeleton(frames, parents, color, floor, height, head) {
   rig.add(...joints, ...bones);
   const direction = new T.Vector3();
   return {
-    scene,
+    scene, joints,
     fog: scene.fog,
     update(index, follow, contact, method) {
       const pose = frames[Math.min(index, frames.length - 1)];
@@ -99,6 +100,7 @@ export function createViewer() {
   const method = byId('contact-method');
   let tracks, editLabel;
   let rigs = [], fps, count, frame, bounds, height, timer, start, offset;
+  const editor = createEditor(camera, pause, seek);
   function paint() {
     if (!rigs.length || !canvas.clientWidth) return;
     const w = canvas.clientWidth / 2, h = canvas.clientHeight;
@@ -109,11 +111,13 @@ export function createViewer() {
       renderer.setViewport(i*w, 0, w, h);
       renderer.setScissor(i*w, 0, w, h);
       renderer.render(rig.scene, camera);
+      if (i===1) editor.paint(rig.joints,compare.checked);
     });
   }
   function seek(index) {
     frame = Math.max(0, Math.min(count - 1, index));
     slider.value = frame;
+    editor.seek(frame);
     byId('clock').textContent = (frame/fps).toFixed(2) + ' / ' + ((count-1)/fps).toFixed(2) + ' s';
     rigs.forEach((rig,i) => rig.update(frame, follow.checked,
       compare.checked ? tracks.contact : null, compare.checked && i === 1 ? method.value : null));
@@ -219,8 +223,9 @@ export function createViewer() {
   };
   compare.onchange = () => rebuild(frame);
   return {
-    clear, pause, resize,
-    load(data) {
+    clear, pause, resize, editor,
+    load(data, options=null) {
+      editor.load(options && {...options,tracks:data});
       tracks = data;
       editLabel = byId('edited-track').textContent;
       compare.checked = false;

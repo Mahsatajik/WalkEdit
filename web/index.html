@@ -38,6 +38,24 @@
 <input id="playhead" type="range" min="0" value="0" step="1" aria-label="Motion frame">
 <output id="clock" for="playhead"></output>
 </div>
+<section id="key-editor" hidden aria-label="Joint keyframes">
+<div class="key-row"><strong>Joint keys</strong>
+<select id="key-joint" aria-label="Joint"><option value="13">Right wrist</option><option value="9">Left wrist</option><option value="16">Right ankle</option><option value="20">Left ankle</option></select>
+<span>Source <output id="key-time"></output></span>
+<label>In <input type="number" step="0.001" min="0" id="key-start"></label>
+<label>Out <input type="number" step="0.001" min="0" id="key-end"></label>
+<span id="key-count"></span></div>
+<div id="key-strip"><div id="key-band"></div><div id="key-cursor"></div><div id="key-marks"></div></div>
+<div class="key-row key-axes">
+<label>X <input type="range" id="dx" min="-100" max="100"><output id="dx-value"></output></label>
+<label>Y <input type="range" id="dy" min="-100" max="100"><output id="dy-value"></output></label>
+<label>Z <input type="range" id="dz" min="-100" max="100"><output id="dz-value"></output></label>
+</div>
+<div class="key-row">
+<button id="add-key">Add key</button><button id="remove-key">Remove key</button><button id="reset-keys">Clear all</button>
+<button id="discard-keys">Discard</button><button id="save-keys">Save keys</button>
+</div><p id="key-note"></p>
+</section>
 <div class="view-options">
 <span>Drag to orbit · Scroll or pinch to zoom</span>
 <label><input id="follow" type="checkbox" checked> Follow</label>

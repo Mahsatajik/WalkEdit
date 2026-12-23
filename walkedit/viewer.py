@@ -8,7 +8,16 @@ from .contacts import stabilize
 
 
 def write_tracks(
-    path, original, edited, parents, fps, *, head, toes=None, source_times=None
+    path,
+    original,
+    edited,
+    parents,
+    fps,
+    *,
+    head,
+    toes=None,
+    source_times=None,
+    before_keys=None,
 ):
     parents = [int(p) for p in parents]
     if (
@@ -37,6 +46,8 @@ def write_tracks(
         "original": encode(original),
         "edited": encode(edited),
     }
+    if before_keys is not None:
+        tracks["before_keys"] = encode(before_keys)
     if toes is not None:
         tracks["contact"] = stabilize(
             tracks["original"],

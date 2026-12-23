@@ -164,7 +164,7 @@ class LanguageModel:
         check_timing_request(text.lower())
         context = {
             "span": span,
-            "current": replace(current, motionfix=None).to_dict(),
+            "current": replace(current, motionfix=None, keyframes=None).to_dict(),
             "request": text,
         }
         payload = {

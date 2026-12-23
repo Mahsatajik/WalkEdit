@@ -25,11 +25,15 @@ class EditPlan:
     reach: str = "free"
     smooth: bool = False
     plant: bool = False
+    keyframes: dict | None = None
 
     def validate(self, duration):
+        from .keyframes import validate_keys
         from .refinement import REGIONS
         from .timing import validate_interval
 
+        if self.keyframes is not None:
+            validate_keys(self.keyframes, duration, self.plant)
         if self.region is not None and self.region not in REGIONS:
             raise CommandError("Choose a supported body region.")
         if type(self.mix) is not int or not 1 <= self.mix <= 100:
@@ -73,6 +77,8 @@ class EditPlan:
 
     def to_dict(self):
         data = asdict(self)
+        if self.keyframes is None:
+            del data["keyframes"]
         if self.region is None:
             for field in ("region", "mix", "reach", "smooth", "plant"):
                 del data[field]
@@ -108,6 +114,8 @@ class EditPlan:
                 description += " · smoothed"
             if self.plant:
                 description += " · preserve steps"
+        if self.keyframes:
+            description += f" · {len(self.keyframes['keys'])} joint keys"
         return description
 
 

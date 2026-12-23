@@ -1,5 +1,7 @@
 # Interactive motion viewer
 
+For wrist and ankle editing, start the [joint editor](KEYFRAMES.md) with `--demo`.
+
 Run the [local app](../README.md#chat-workspace) in a browser with WebGL 2.
 Without a default source or saved session, the viewer opens a read-only
 ACCAD example. Use **3D skeleton** after rendering your own edit to inspect
